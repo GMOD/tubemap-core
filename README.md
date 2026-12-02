@@ -217,8 +217,8 @@ pnpm test:pack
 
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer) -
   JBrowse 2 plugin that browses these graphs by locus
-- [sequenceTubeMap, MemPanG26 edition](https://github.com/cmdcolin/sequenceTubeMap) -
-  our fork of the tube map app
+- [haplotubemap](https://github.com/cmdcolin/haplotubemap) - our fork of the
+  tube map app
 - [ggtubemap](https://github.com/GMOD/ggtubemap) - tube maps as ggplot2 layers
 - [@jbrowse/bandage-core](https://github.com/GMOD/bandage-core) - Bandage layout
   and drawing engine
