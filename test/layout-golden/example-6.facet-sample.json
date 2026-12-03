@@ -1,7 +1,7 @@
 {
   "bounds": {"minX":0,"maxX":4052.872606411863,"minY":-45,"maxY":516},
   "panels": [
-    {"facet":{"by":"sample_name","key":"S1"},"readCount":3,"offsetY":0},
-    {"facet":{"by":"sample_name","key":"S2"},"readCount":2,"offsetY":297}
+    {"facet":{"field":"sample_name","key":"S1"},"readCount":3,"offsetY":0},
+    {"facet":{"field":"sample_name","key":"S2"},"readCount":2,"offsetY":297}
   ]
 }

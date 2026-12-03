@@ -25,7 +25,10 @@ const layout = layoutTubeMap(
     { id: 1, name: 'alt', sequence: ['1', '3', '4'], sourceTrackID: 0 },
   ],
   [], // reads
-  { nodeWidthOption: 'compressed' },
+  {
+    transform: [{ type: 'merge' }],
+    nodes: { encoding: { width: { scale: { type: 'log' } } } },
+  },
 )
 ```
 
@@ -37,16 +40,16 @@ const layout = layoutTubeMap(
 A `TubeMapLayout`, or `undefined` when no visible track is left. Every
 coordinate is in layout pixels, x rightward and y downward.
 
-| Field                            | Holds                                                                                                                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shapes`                         | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes), `corners` and `verticalRectangles` (inversions). Each shape has coordinates and its track's `id` |
-| `nodes`                          | The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order` and the `tracks` through each. Indexed from 1, with a hole at 0                                                             |
-| `tracks`                         | The haplotype tracks and placed reads, each with its `path` and `width`. A shape's `id` matches its track's `id`                                                                                    |
-| `reads`                          | The placed reads alone                                                                                                                                                                              |
-| `bounds`                         | `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG `viewBox` from it                                                                                                                |
-| `nodeMap`                        | Node name to index in `nodes`                                                                                                                                                                       |
-| `maxOrder`, `trackForRuler`      | The count of horizontal order slots, and the name of the track a ruler takes coordinates from                                                                                                       |
-| `coarsened`, `coarsenedEdgeMeta` | The `Coarsening` of each banded layer and the label of every band; both are empty without `layers` or `coarsenedReadView`                                                                           |
+| Field                       | Holds                                                                                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shapes`                    | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes), `corners` and `verticalRectangles` (inversions). Each shape has coordinates and its track's `id` |
+| `nodes`                     | The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order` and the `tracks` through each. Indexed from 1, with a hole at 0                                                             |
+| `tracks`                    | The haplotype tracks and placed reads, each with its `path` and `width`. A shape's `id` matches its track's `id`                                                                                    |
+| `reads`                     | The placed reads alone                                                                                                                                                                              |
+| `bounds`                    | `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG `viewBox` from it                                                                                                                |
+| `nodeMap`                   | Node name to index in `nodes`                                                                                                                                                                       |
+| `maxOrder`, `trackForRuler` | The count of horizontal order slots, and the name of the track a ruler takes coordinates from                                                                                                       |
+| `banded`, `bandMeta`        | The `Banding` of each part drawn with `stat: 'band'`, and the label of every band; both are empty when no part bands                                                                                |
 
 For the example above:
 
@@ -132,17 +135,21 @@ Their shapes have `type: 'read'`, so call
 run one topology under several placements:
 
 ```ts
-const topology = layoutTopology(nodes, tracks, reads, topologyOptions)
+const topology = layoutTopology(nodes, tracks, reads, spec)
 const all = placeTubeMap(topology)
-const confident = placeTubeMap(topology, { mappingQualityCutoff: 30 })
+const confident = placeTubeMap(topology, {
+  reads: { filter: [{ field: 'mapping_quality', gte: 30 }] },
+})
 ```
 
 - `layoutTopology` merges, orders, orients and sizes the nodes under the visible
   tracks and every primary read, and fixes each node's x from placing them all
-- `placeTubeMap` lays out the haplotypes and the reads its options keep at the
-  topology's x positions, so every placement of one topology lines up
+- `placeTubeMap` lays out the haplotypes and the reads its spec and host keep at
+  the topology's x positions, so every placement of one topology lines up
 - Read filters never move a node, so a node that only filtered-out reads visit
   keeps its place and is drawn empty
+- `topologySpec(spec)` returns the parts of a spec `layoutTopology` reads, for a
+  host to key a cache of topologies on
 
 ## Facets
 
@@ -150,36 +157,80 @@ const confident = placeTubeMap(topology, { mappingQualityCutoff: 30 })
 with an `offsetY`, at the topology's x:
 
 ```ts
-const { panels, bounds } = placeFacets(topology, { facetBy: 'sample_name' })
+const { panels, bounds } = placeFacets(topology, {
+  facet: { field: 'sample_name' },
+})
 ```
 
-- `facetBy`: `read_group` or `sample_name` splits the reads and repeats every
-  haplotype in each panel. `haplotype_sample` splits the haplotypes by the
-  sample in their PanSN names (`parsePanSN`), keeps the reference in every
-  panel, and places the reads in a last panel
-- `PlacementOptions.facet` places one panel alone, as `placeTubeMap` does
-- Without `facetBy`, or with nothing to split, `panels` holds one panel of
+- `facet.field`: `read_group` or `sample_name` splits the reads and repeats
+  every haplotype in each panel. `sample` splits the haplotypes by the sample in
+  their PanSN names (`parsePanSN`), keeps the reference in every panel, and
+  places the reads in a last panel
+- A panel's `facet` is `{ field, key }`, or `{ field: 'sample', reads: true }`
+  for the reads panel; `placeTubeMap(topology, spec, { panel })` places one
+  panel alone
+- Without `facet`, or with nothing to split, `panels` holds one panel of
   `placeTubeMap`'s layout
 
-## Options
+## The spec
 
-- `nodeWidthOption`: `normal` (default), `compressed`, `small`, `fixed`
-- `charWidth`: px per base under `normal` (8.401)
-- `basesPerPixel`: the bases one px stands for under `small`, which draws width
-  linear in length (about 11.9, a character per 100 bases). A node's width is
-  its length at that scale less one character (8.4 px), and no less than a
-  one-base node's, so short nodes stay visible
-- `trackWidth`: tube width (15)
-- `mergeNodes`, `showReads` (true); `coarsenedReadView`, `ignoreStrand` (false)
-- `layers`: the track sets to draw, each with an optional stat
-  - `{ data: 'haplotypes', stat: 'coarsen' }` bands every haplotype but the
-    reference, one band per edge
-  - `{ data: 'reads', stat: 'coarsen' }` does the same for the reads
-  - Reads stack under the haplotypes either way
-  - With `layers` unset, `coarsenedReadView` bands the reads, or the haplotypes
-    when no reads load
-- `mappingQualityCutoff` and `focusReadNames` filter reads. They are the only
-  placement options, and the rest are topology options
+Options are a grammar of graphics, spelled as bandage-core's
+[graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md)
+spells them, so GraphGenomeViewer, BandageJS, haplotubemap and ggtubemap share
+one set of words. Every part is optional; an unset part draws as below.
+
+```ts
+const spec: TubeMapSpec = {
+  transform: [{ type: 'merge' }, { type: 'unstrand' }],
+  nodes: { encoding: { width: { scale: { type: 'log' } } } },
+  tubes: {
+    stat: 'band',
+    encoding: {
+      strokeWidth: { field: 'frequency', scale: { type: 'linear' } },
+    },
+  },
+  reads: {
+    show: true,
+    stat: 'identity',
+    filter: [{ field: 'mapping_quality', gte: 20 }],
+  },
+  facet: { field: 'sample' },
+}
+```
+
+- `transform`, the steps over the graph before layout, none by default:
+  - `merge` joins each chain of nodes with no branch between
+  - `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band
+    together
+  - A fold of short variants is graph-fold's, which a host runs on the graph
+    before it reaches this layout, so it is no step here
+- `nodes.encoding.width`, ggplot2's `width`, a node's length along the map:
+  - `{}` (default): a base per character, at the host's `charWidth`, so a
+    label's letters sit over their bases
+  - `{ scale: { type: 'log' } }`: log2 of the length, in characters
+  - `{ scale: { domain: [0, 100], range: [0, 1] } }`: linear, 100 bases to the
+    px, less a character, and never below 0
+  - `{ value: 84 }`: every node 84 px
+- `tubes`, the haplotypes:
+  - `stat: 'band'` bands every haplotype but the reference, one band per edge,
+    and leaves the reference its own lane
+  - `encoding.strokeWidth`: `{ value: 6 }` draws every tube 6 px; by
+    `frequency`, a `log` scale (default) draws sequenceTubeMap's (ln f + 1) × 4
+    px and `invalid` px (15) for a tube with no frequency, and a `linear` scale
+    draws `domain: [0, 1]` haplotypes to `range: [0, 15]` px, so widths compare
+    as counts
+- `reads`:
+  - `show` (true)
+  - `stat: 'band'` bands the reads, one band per edge; they stack under the
+    haplotypes either way
+  - `filter`: the predicates a read must meet, such as
+    `{ field: 'mapping_quality', gte: 20 }`
+- `facet.field`: one panel per value, as above
+
+What a host measures or its user picks for the moment sits beside the spec:
+`layoutTopology(nodes, tracks, reads, spec, { charWidth })`, the label font's
+character width, and `placeTubeMap(topology, spec, { focusReadNames, panel })`,
+the reads to show alone and one panel to place. `layoutTubeMap` takes both.
 
 ## Development
 

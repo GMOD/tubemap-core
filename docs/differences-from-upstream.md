@@ -44,17 +44,24 @@ headless rendering) are in its `doc/differences-from-upstream.md`.
 - `layoutTopology` fixes node order and x once; `placeTubeMap` places any subset
   of tracks and reads at those x positions, so read filters never reorder or
   merge nodes (`62e91a6`, `a0be2fc`)
-- `layers` bands haplotypes and reads independently (`b1536a8`)
+- `tubes.stat` and `reads.stat` band haplotypes and reads independently
+  (`b1536a8`)
 - `placeFacets` stacks one aligned panel per read group, read sample or PanSN
   haplotype sample (`084bc96`, `3fa63a5`)
 
 ### Options
 
-- `trackWidth` sets the tube width (`c78fcb8`)
-- `freqWidth: 'linear'` makes a walk standing for n haplotypes n tubes wide
-  (`518f125`)
-- `basesPerPixel` sets the scale of the `small` node width, which is linear in
-  length and upstream fixes at 100 bases a character (`b84047c`)
+- Options are one spec in bandage-core's graph grammar (`TubeMapSpec`), where
+  upstream had flat settings: `nodeWidthOption` is `nodes.encoding.width`,
+  `mergeNodes` and `ignoreStrand` are the `merge` and `unstrand` steps of
+  `transform`, the coarsened view is a part's `stat: 'band'`, and the read
+  filters are `reads.filter`. Unlike upstream, nothing merges unless the spec
+  says `merge`
+- `tubes.encoding.strokeWidth` sets the tube width (`c78fcb8`), and by
+  `frequency` under a linear scale makes a walk standing for n haplotypes n
+  tubes wide (`518f125`)
+- A linear `nodes.encoding.width` scale sets the bases to a px, where upstream's
+  `small` width fixes 100 bases a character (`b84047c`)
 - A node may omit `seq`, as the nodes of a graph fetched with `removeSequences`
   do (`2a43357`)
 

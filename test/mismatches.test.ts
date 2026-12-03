@@ -41,7 +41,7 @@ function readThrough4(sequence: string[]): InputTrack {
 }
 
 function layoutWith(read: InputTrack) {
-  const layout = layoutTubeMap(nodes, tracks, [read], { mergeNodes: false })!
+  const layout = layoutTubeMap(nodes, tracks, [read])!
   const node4 = layout.nodes[layout.nodeMap.get('4')!]!
   // a node's bases span 4px past its x extent on each side
   const base = (pos: number) => node4.x - 4 + (pos / 5) * (node4.pixelWidth + 8)

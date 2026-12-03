@@ -6,7 +6,7 @@ import { curvePaths, nodeOutlinePath } from '../src/geometry.ts'
 import {
   FACET_GAP,
   FACET_LABEL_HEIGHT,
-  facetHaplotypes,
+  facetSamples,
   facetHoldsRead,
   facetReads,
   getXCoordinateOfBaseWithinNode,
@@ -14,9 +14,10 @@ import {
   layoutTubeMap,
   placeFacets,
   placeTubeMap,
+  topologySpec,
 } from '../src/layout.ts'
 
-import type { TubeMapLayout } from '../src/layout.ts'
+import type { NodeWidth, TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
 
 // A SNP bubble: the reference walks 1 2 4, the alternate 1 3 4.
@@ -26,6 +27,12 @@ const nodes: InputNode[] = [
   { name: '3', seq: 'G' },
   { name: '4', seq: 'TTGCA' },
 ]
+const MERGE: TubeMapSpec['transform'] = [{ type: 'merge' }]
+
+const mappedAtLeast = (gte: number): TubeMapSpec => ({
+  reads: { filter: [{ field: 'mapping_quality', gte }] },
+})
+
 const tracks: InputTrack[] = [
   { id: 0, name: 'ref', sequence: ['1', '2', '4'], sourceTrackID: 0 },
   { id: 1, name: 'alt', sequence: ['1', '3', '4'], sourceTrackID: 0 },
@@ -61,7 +68,7 @@ function expectFiniteGeometry(layout: TubeMapLayout) {
 
 describe('layoutTubeMap', () => {
   it('puts the two alleles in one column and the flanks either side', () => {
-    const layout = layoutTubeMap(nodes, tracks, [], { mergeNodes: false })!
+    const layout = layoutTubeMap(nodes, tracks)!
     // flatMap skips the hole at index 0, where map would keep it
     const byName = new Map(layout.nodes.flatMap(n => [[n.name, n] as const]))
     const order = (name: string) => byName.get(name)!.order
@@ -113,6 +120,8 @@ describe('layoutTubeMap', () => {
           sourceTrackID: 0,
         },
       ],
+      [],
+      { transform: MERGE },
     )!
     expect(performance.now() - start).toBeLessThan(5000)
     expect(topology.maxOrder).toBe(2 * bubbles + 2)
@@ -120,16 +129,16 @@ describe('layoutTubeMap', () => {
 
   it('leaves its inputs untouched and repeats itself exactly', () => {
     const before = structuredClone({ nodes, tracks })
-    const a = layoutTubeMap(nodes, tracks)
-    const b = layoutTubeMap(nodes, tracks)
+    const a = layoutTubeMap(nodes, tracks, [], { transform: MERGE })
+    const b = layoutTubeMap(nodes, tracks, [], { transform: MERGE })
     expect({ nodes, tracks }).toEqual(before)
     expect(b).toEqual(a)
   })
 
   it('does not let a later call change an earlier result', () => {
-    const first = layoutTubeMap(nodes, tracks)!
+    const first = layoutTubeMap(nodes, tracks, [], { transform: MERGE })!
     const snapshot = structuredClone(first.shapes)
-    layoutTubeMap(nodes, [tracks[1]!])
+    layoutTubeMap(nodes, [tracks[1]!], [], { transform: MERGE })
     expect(first.shapes).toEqual(snapshot)
   })
 
@@ -137,6 +146,8 @@ describe('layoutTubeMap', () => {
     const { rectangles, curves, corners, verticalRectangles } = layoutTubeMap(
       nodes,
       tracks,
+      [],
+      { transform: MERGE },
     )!.shapes
     expect(new Set(rectangles.map(r => `${r.name}:${r.id}`))).toEqual(
       new Set(['ref:0', 'alt:1']),
@@ -152,15 +163,20 @@ describe('layoutTubeMap', () => {
   })
 
   it('names the track on a turnaround’s corners', () => {
-    const { corners } = layoutTubeMap(nodes, [
-      tracks[0]!,
-      {
-        id: 1,
-        name: 'loop',
-        sequence: ['1', '3', '4', '-3'],
-        sourceTrackID: 0,
-      },
-    ])!.shapes
+    const { corners } = layoutTubeMap(
+      nodes,
+      [
+        tracks[0]!,
+        {
+          id: 1,
+          name: 'loop',
+          sequence: ['1', '3', '4', '-3'],
+          sourceTrackID: 0,
+        },
+      ],
+      [],
+      { transform: MERGE },
+    )!.shapes
     expect(corners.length).toBeGreaterThan(0)
     expect(new Set(corners.map(c => `${c.name}:${c.id}`))).toEqual(
       new Set(['loop:1']),
@@ -183,7 +199,7 @@ describe('layoutTubeMap', () => {
         ],
       },
     ]
-    const layout = layoutTubeMap(nodes, tracks, reads, { mergeNodes: false })!
+    const layout = layoutTubeMap(nodes, tracks, reads)!
     expect(layout.reads).toHaveLength(1)
     const start = layout.reads[0]!.path[0]!
     const haplotypesThere = layout.tracks
@@ -194,14 +210,17 @@ describe('layoutTubeMap', () => {
   })
 
   it('draws tubes as wide as asked', () => {
-    const layout = layoutTubeMap(nodes, tracks, [], { trackWidth: 6 })!
+    const layout = layoutTubeMap(nodes, tracks, [], {
+      transform: MERGE,
+      tubes: { encoding: { strokeWidth: { value: 6 } } },
+    })!
     expect(layout.tracks.map(t => t.width)).toEqual([6, 6])
     const heights = layout.shapes.rectangles.map(r => r.yEnd - r.yStart + 1)
     expect(new Set(heights)).toEqual(new Set([6]))
   })
 
   it('merges an unbranched run into one node and keeps the hole at index 0', () => {
-    const layout = layoutTubeMap(run, runTracks)!
+    const layout = layoutTubeMap(run, runTracks, [], { transform: MERGE })!
     expect(0 in layout.nodes).toBe(false)
     expect(layout.nodes.flatMap(n => [`${n.name}:${n.seq}`])).toEqual([
       'a:ACGTACGT',
@@ -221,13 +240,16 @@ describe('layoutTubeMap', () => {
       runTracks[0]!,
       { id: 1, sequence: ['a', 'b', '1', '-3', '4'], sourceTrackID: 0 },
     ]
-    for (const nodeWidthOption of [
-      'normal',
-      'compressed',
-      'small',
-      'fixed',
-    ] as const) {
-      const layout = layoutTubeMap(bare, walks, [], { nodeWidthOption })!
+    for (const width of [
+      {},
+      { scale: { type: 'log' } },
+      { scale: { domain: [0, 100], range: [0, 1] } },
+      { value: 84 },
+    ] satisfies NodeWidth[]) {
+      const layout = layoutTubeMap(bare, walks, [], {
+        transform: MERGE,
+        nodes: { encoding: { width } },
+      })!
       const byName = new Map(layout.nodes.flatMap(n => [[n.name, n] as const]))
       expect(byName.get('3')!.switched).toBe(true)
       expect(byName.get('a')!.sequenceLength).toBe(8)
@@ -238,16 +260,22 @@ describe('layoutTubeMap', () => {
   })
 
   it('merges nodes under a read that has no sequenceNew', () => {
-    const layout = layoutTubeMap(run, runTracks, [
-      { id: 0, type: 'read', sequence: ['a', 'b', '1'], sourceTrackID: 1 },
-    ])!
+    const layout = layoutTubeMap(
+      run,
+      runTracks,
+      [{ id: 0, type: 'read', sequence: ['a', 'b', '1'], sourceTrackID: 1 }],
+      { transform: MERGE },
+    )!
     expect(layout.reads.map(r => r.sequence)).toEqual([['a']])
   })
 
   it('merges nodes under a reverse read that has no sequenceNew', () => {
-    const layout = layoutTubeMap(run, runTracks, [
-      { id: 0, type: 'read', sequence: ['-4', '-2'], sourceTrackID: 1 },
-    ])!
+    const layout = layoutTubeMap(
+      run,
+      runTracks,
+      [{ id: 0, type: 'read', sequence: ['-4', '-2'], sourceTrackID: 1 }],
+      { transform: MERGE },
+    )!
     expect(layout.reads.map(r => [r.sequence, r.is_reverse])).toEqual([
       [['2', '4'], true],
     ])
@@ -270,6 +298,7 @@ describe('layoutTubeMap', () => {
         { id: 0, type: 'read', sequence: ['-5'], sourceTrackID: 1 },
         { id: 1, type: 'read', sequence: ['5'], sourceTrackID: 1 },
       ],
+      { transform: MERGE },
     )!
     const switched = layout.nodes.filter(n => n.switched === true)
     expect(switched.map(n => n.name)).toEqual(['5'])
@@ -283,15 +312,20 @@ describe('layoutTubeMap', () => {
   })
 
   it('turns a read flagged reverse around to forward when it walks reverse nodes', () => {
-    const layout = layoutTubeMap(nodes, tracks, [
-      {
-        id: 0,
-        type: 'read',
-        sequence: ['-4', '-2'],
-        sourceTrackID: 1,
-        is_reverse: true,
-      },
-    ])!
+    const layout = layoutTubeMap(
+      nodes,
+      tracks,
+      [
+        {
+          id: 0,
+          type: 'read',
+          sequence: ['-4', '-2'],
+          sourceTrackID: 1,
+          is_reverse: true,
+        },
+      ],
+      { transform: MERGE },
+    )!
     expect(layout.reads[0]!.is_reverse).toBe(false)
   })
 
@@ -300,7 +334,7 @@ describe('layoutTubeMap', () => {
       nodes,
       tracks,
       [{ id: 0, type: 'read', sequence: ['1', '3'], sourceTrackID: 1 }],
-      { showReads: false },
+      { transform: MERGE, reads: { show: false } },
     )!
     expect(layout.reads).toEqual([])
     expect(layout.tracks.map(t => t.type)).toEqual(['haplotype', 'haplotype'])
@@ -323,7 +357,6 @@ describe('layoutTubeMap', () => {
         },
         { id: 3, name: 'r3', type: 'read', sequence: ['4'], sourceTrackID: 1 },
       ],
-      { mergeNodes: false },
     )!
     expect(layout.reads.map(r => r.name)).toEqual(['r2', 'r3'])
     expectFiniteGeometry(layout)
@@ -331,10 +364,15 @@ describe('layoutTubeMap', () => {
 
   it('names the track and node when a track visits a node it was not given', () => {
     expect(() =>
-      layoutTubeMap(nodes, [
-        tracks[0]!,
-        { id: 1, name: 'alt', sequence: ['1', '-9', '4'], sourceTrackID: 0 },
-      ]),
+      layoutTubeMap(
+        nodes,
+        [
+          tracks[0]!,
+          { id: 1, name: 'alt', sequence: ['1', '-9', '4'], sourceTrackID: 0 },
+        ],
+        [],
+        { transform: MERGE },
+      ),
     ).toThrow('Track alt visits unknown node -9')
   })
 
@@ -348,8 +386,14 @@ describe('layoutTubeMap', () => {
         'utf8',
       ),
     ) as { nodes: InputNode[]; tracks: InputTrack[] }
-    for (const nodeWidthOption of ['normal', 'compressed'] as const) {
-      const layout = layoutTubeMap(nodes, tracks, [], { nodeWidthOption })!
+    for (const width of [
+      {},
+      { scale: { type: 'log' } },
+    ] satisfies NodeWidth[]) {
+      const layout = layoutTubeMap(nodes, tracks, [], {
+        transform: MERGE,
+        nodes: { encoding: { width } },
+      })!
       expectFiniteGeometry(layout)
       for (const { path } of curvePaths(layout.shapes.curves, 'haplotype')) {
         expect(path).not.toMatch(/NaN|undefined/)
@@ -370,9 +414,17 @@ describe('layoutTubeMap', () => {
         [{ id: 0, sequence: lengths.map(String), sourceTrackID: 0 }],
         [],
         {
-          nodeWidthOption: 'small',
-          mergeNodes: false,
-          ...(basesPerPixel === undefined ? {} : { basesPerPixel }),
+          nodes: {
+            encoding: {
+              width: {
+                scale: {
+                  type: 'linear',
+                  domain: [0, basesPerPixel ?? 100 / 8.401],
+                  range: [0, 1],
+                },
+              },
+            },
+          },
         },
       )!
       return lengths.map(
@@ -380,7 +432,7 @@ describe('layoutTubeMap', () => {
       )
     }
 
-    it('draws a character per 100 bases when basesPerPixel is unset', () => {
+    it('draws a character per 100 bases at 100 bases to a character', () => {
       expect(widths()).toEqual(
         lengths.map(length =>
           Math.max(Math.round((length / 100 - 1) * 8.401), 0),
@@ -389,7 +441,7 @@ describe('layoutTubeMap', () => {
       expect(widths()).toEqual([0, 0, 4, 4, 34, 748, 3856])
     })
 
-    it('draws basesPerPixel bases to the px, a character narrower, and no node below the minimum width', () => {
+    it('draws domain bases to range px, a character narrower, and no node below the minimum width', () => {
       expect(widths(50)).toEqual([0, 0, 0, 0, 2, 172, 912])
       const [short, long] = widths(10).slice(-2)
       expect(long! - short!).toBe((46000 - 9000) / 10)
@@ -402,20 +454,27 @@ describe('layoutTubeMap', () => {
       { ...tracks[0]!, sequence: ['1', 'empty', '2', '4'] },
       tracks[1]!,
     ]
-    for (const nodeWidthOption of ['small', 'compressed'] as const) {
+    for (const width of [
+      { scale: { domain: [0, 100 / 8.401], range: [0, 1] } },
+      { scale: { type: 'log' } },
+    ] satisfies NodeWidth[]) {
       const layout = layoutTubeMap(withEmpty, throughEmpty, [], {
-        nodeWidthOption,
-        mergeNodes: false,
+        nodes: { encoding: { width } },
       })!
       layout.nodes.forEach(node => {
         expect(node.pixelWidth).toBeGreaterThanOrEqual(0)
       })
       expectFiniteGeometry(layout)
     }
-    const rare = layoutTubeMap(nodes, [
-      { ...tracks[0]!, freq: 0 },
-      { ...tracks[1]!, freq: 0.2 },
-    ])!
+    const rare = layoutTubeMap(
+      nodes,
+      [
+        { ...tracks[0]!, freq: 0 },
+        { ...tracks[1]!, freq: 0.2 },
+      ],
+      [],
+      { transform: MERGE },
+    )!
     expect(rare.tracks.map(t => t.width)).toEqual([15, 15])
     expectFiniteGeometry(rare)
   })
@@ -430,7 +489,17 @@ describe('layoutTubeMap', () => {
         { ...tracks[1]!, freq: 6 },
       ],
       [],
-      { freqWidth: 'linear', trackWidth: 4 },
+      {
+        transform: MERGE,
+        tubes: {
+          encoding: {
+            strokeWidth: {
+              field: 'frequency',
+              scale: { type: 'linear', domain: [0, 1], range: [0, 4] },
+            },
+          },
+        },
+      },
     )!
     const width = (id: number) => bundled.tracks.find(t => t.id === id)?.width
     expect([width(tracks[0]!.id), width(tracks[1]!.id)]).toEqual([4, 24])
@@ -442,7 +511,6 @@ describe('layoutTubeMap', () => {
       [...nodes, { name: 'apart', seq: 'TTTT' }],
       tracks,
       [{ id: 2, type: 'read', sequence: ['1', '3'], sourceTrackID: 1 }],
-      { mergeNodes: false },
     )!
     // filter, not find: find visits the hole at index 0
     const [apart] = layout.nodes.filter(n => n.name === 'apart')
@@ -476,7 +544,6 @@ describe('layoutTubeMap', () => {
           ],
         },
       ],
-      { mergeNodes: false },
     )!
     const [two] = layout.nodes.filter(n => n.name === '2')
     expect(two!.seq).toBe('CCGT')
@@ -504,6 +571,7 @@ describe('layoutTubeMap', () => {
         line,
         [ref],
         [{ id: 1, type: 'read', sourceTrackID: 1, sequence: [], ...read }],
+        { transform: MERGE },
       )!.reads[0]!
 
     it('folds a reverse visit into the visit after it', () => {
@@ -553,11 +621,13 @@ describe('layoutTubeMap', () => {
 
   it('returns undefined when every track is hidden', () => {
     const hidden = tracks.map(t => ({ ...t, hidden: true }))
-    expect(layoutTubeMap(nodes, hidden)).toBeUndefined()
+    expect(
+      layoutTubeMap(nodes, hidden, [], { transform: MERGE }),
+    ).toBeUndefined()
   })
 
   it('gives every curve and node a path', () => {
-    const layout = layoutTubeMap(nodes, tracks, [], { mergeNodes: false })!
+    const layout = layoutTubeMap(nodes, tracks)!
     const curves = curvePaths(layout.shapes.curves, 'haplotype')
     expect(curves.length).toBeGreaterThan(0)
     for (const curve of curves) {
@@ -585,7 +655,8 @@ describe('layoutTubeMap', () => {
           finalNodeCoverLength: 1,
         },
       ],
-      { mergeNodes: false, charWidth },
+      {},
+      { charWidth },
     )!
     layout.nodes.forEach(node => {
       // the label draws letter i from node.x - 4 + i * charWidth
@@ -723,18 +794,15 @@ describe('layoutTubeMap', () => {
   describe('coarsened haplotype bands', () => {
     const bandLabels = (
       alts: InputTrack[],
-      options: { ignoreStrand?: boolean } = {},
+      transform: TubeMapSpec['transform'] = [],
     ) => {
       const layout = layoutTubeMap(nodes, [tracks[0]!, ...alts], [], {
-        mergeNodes: false,
-        coarsenedReadView: true,
-        ...options,
+        transform,
+        tubes: { stat: 'band' },
       })!
       return {
-        labels: [...layout.coarsenedEdgeMeta.values()]
-          .map(meta => meta.label)
-          .sort(),
-        coarsened: layout.coarsened.haplotypes,
+        labels: [...layout.bandMeta.values()].map(meta => meta.label).sort(),
+        coarsened: layout.banded.tubes,
       }
     }
 
@@ -752,7 +820,7 @@ describe('layoutTubeMap', () => {
       expect(coarsened).toEqual({ unit: 'haplotype', total: 1, reverse: false })
     })
 
-    it('counts a haplotype once on an edge it crosses both ways under ignoreStrand', () => {
+    it('counts a haplotype once on an edge it crosses both ways unstranded', () => {
       const turnaround: InputTrack = {
         id: 1,
         name: 'turn',
@@ -765,9 +833,7 @@ describe('layoutTubeMap', () => {
         sequence: ['1', '3', '4'],
         sourceTrackID: 0,
       }
-      const { labels } = bandLabels([turnaround, other], {
-        ignoreStrand: true,
-      })
+      const { labels } = bandLabels([turnaround, other], [{ type: 'unstrand' }])
       expect(labels.filter(l => l.endsWith('Node 1 → Node 2'))).toEqual([
         '1 haplotype (50%), 2 crossings: Node 1 → Node 2',
       ])
@@ -802,12 +868,12 @@ describe('layoutTubeMap', () => {
           { id: 1, sequence: ['1', '-3', '-2', '4'], sourceTrackID: 0 },
         ],
         [],
-        { mergeNodes: false, coarsenedReadView: true },
+        { tubes: { stat: 'band' } },
       )!
-      expect(
-        [...layout.coarsenedEdgeMeta.values()].map(m => m.label),
-      ).toContain('1 haplotype (100%): Node -3 → Node -2')
-      expect(layout.coarsened.haplotypes?.reverse).toBe(true)
+      expect([...layout.bandMeta.values()].map(m => m.label)).toContain(
+        '1 haplotype (100%): Node -3 → Node -2',
+      )
+      expect(layout.banded.tubes?.reverse).toBe(true)
     })
 
     describe('a haplotype with most of its nodes inside an inversion', () => {
@@ -828,12 +894,11 @@ describe('layoutTubeMap', () => {
           })),
           [],
           {
-            mergeNodes: false,
-            layers: [{ data: 'haplotypes', stat: 'coarsen' }],
+            tubes: { stat: 'band' },
           },
         )!
       const labelsOf = (layout: TubeMapLayout) =>
-        [...layout.coarsenedEdgeMeta.values()].map(meta => meta.label).sort()
+        [...layout.bandMeta.values()].map(meta => meta.label).sort()
       const inverted = ['A', '-D', '-C', '-B', 'E']
 
       it('keeps the flanks forward and the block reversed', () => {
@@ -882,7 +947,6 @@ describe('layoutTubeMap', () => {
             { id: 1, sequence: inverted, sourceTrackID: 0 },
           ],
           [],
-          { mergeNodes: false },
         )!
         const runs = layout.shapes.rectangles.filter(r => r.id === 1)
         const block = layout.nodes[layout.nodeMap.get('C')!]!
@@ -954,11 +1018,13 @@ describe('layoutTubeMap', () => {
       layout.nodes.flatMap(({ name, order, x }) => [{ name, order, x }])
 
     it('keeps node order and x across placements of one topology', () => {
-      const topology = layoutTopology(withTail, runTracks, reads)!
+      const topology = layoutTopology(withTail, runTracks, reads, {
+        transform: MERGE,
+      })!
       const snapshot = structuredClone(topology)
       const all = placeTubeMap(topology)
-      const confident = placeTubeMap(topology, { mappingQualityCutoff: 30 })
-      const focused = placeTubeMap(topology, { focusReadNames: ['r1'] })
+      const confident = placeTubeMap(topology, mappedAtLeast(30))
+      const focused = placeTubeMap(topology, {}, { focusReadNames: ['r1'] })
       expect(confident.reads.map(r => r.name)).toEqual(['r2'])
       expect(focused.reads.map(r => r.name)).toEqual(['r1'])
       expect(placed(confident)).toEqual(placed(all))
@@ -968,12 +1034,9 @@ describe('layoutTubeMap', () => {
 
     it('lays out as placing the composed phases would', () => {
       for (const cutoff of [0, 30]) {
-        const options = { mergeNodes: true, mappingQualityCutoff: cutoff }
-        expect(layoutTubeMap(withTail, runTracks, reads, options)).toEqual(
-          placeTubeMap(
-            layoutTopology(withTail, runTracks, reads, options)!,
-            options,
-          ),
+        const spec = { transform: MERGE, ...mappedAtLeast(cutoff) }
+        expect(layoutTubeMap(withTail, runTracks, reads, spec)).toEqual(
+          placeTubeMap(layoutTopology(withTail, runTracks, reads, spec)!, spec),
         )
       }
     })
@@ -981,18 +1044,23 @@ describe('layoutTubeMap', () => {
     it('leaves nodes merged and ordered as the unfiltered reads have them', () => {
       const names = (layout: TubeMapLayout) => placed(layout).map(n => n.name)
       const filtered = layoutTubeMap(withTail, runTracks, reads, {
-        mappingQualityCutoff: 30,
+        transform: MERGE,
+        ...mappedAtLeast(30),
       })!
       expect(names(filtered)).toEqual(
-        names(layoutTubeMap(withTail, runTracks, reads)!),
+        names(layoutTubeMap(withTail, runTracks, reads, { transform: MERGE })!),
       )
       expect(names(filtered)).toContain('1')
     })
 
     it('still places a node only a filtered-out read visits', () => {
-      const layout = layoutTubeMap(withTail, runTracks, reads, {
-        focusReadNames: ['r1'],
-      })!
+      const layout = layoutTubeMap(
+        withTail,
+        runTracks,
+        reads,
+        { transform: MERGE },
+        { focusReadNames: ['r1'] },
+      )!
       const [tail] = layout.nodes.filter(n => n.name === 'tail')
       expect(tail!.order).toBeGreaterThanOrEqual(0)
       expect(Number.isFinite(tail!.y)).toBe(true)
@@ -1016,18 +1084,14 @@ describe('layoutTubeMap', () => {
       mapping_quality: read.name === 'b2' ? 5 : 60,
       finalNodeCoverLength: 1,
     }))
-    const topology = layoutTopology(nodes, tracks, reads, {
-      mergeNodes: false,
-    })!
+    const topology = layoutTopology(nodes, tracks, reads)!
     const placed = (layout: TubeMapLayout) =>
       layout.nodes.flatMap(({ name, order, x }) => [{ name, order, x }])
     const names = (layout: TubeMapLayout) =>
       layout.reads.map(r => r.name).sort()
 
     it('splits the filtered reads into one subset per value, the unset last', () => {
-      const subsets = facetReads(topology, 'read_group', {
-        mappingQualityCutoff: 10,
-      })
+      const subsets = facetReads(topology, 'read_group', mappedAtLeast(10))
       expect(subsets.map(s => s.facet.key)).toEqual(['A', 'B', null])
       expect(subsets.map(s => s.reads.map(r => r.name))).toEqual([
         ['a1', 'a2'],
@@ -1035,9 +1099,12 @@ describe('layoutTubeMap', () => {
         ['n1'],
       ])
       expect(
-        facetReads(topology, 'sample_name', {
-          focusReadNames: ['a1', 'n1'],
-        }).map(s => [s.facet.key, s.reads.map(r => r.name)]),
+        facetReads(
+          topology,
+          'sample_name',
+          {},
+          { focusReadNames: ['a1', 'n1'] },
+        ).map(s => [s.facet.key, s.reads.map(r => r.name)]),
       ).toEqual([
         ['S1', ['a1']],
         ['S2', ['n1']],
@@ -1045,17 +1112,17 @@ describe('layoutTubeMap', () => {
     })
 
     it('stacks panels that partition the reads and share node order and x', () => {
-      const options = { mappingQualityCutoff: 10 }
+      const spec = mappedAtLeast(10)
       const { panels, bounds } = placeFacets(topology, {
-        ...options,
-        facetBy: 'read_group',
+        ...spec,
+        facet: { field: 'read_group' },
       })
-      const all = placeTubeMap(topology, options)
+      const all = placeTubeMap(topology, spec)
       expect(panels.flatMap(p => names(p.layout)).sort()).toEqual(names(all))
       for (const panel of panels) {
         expect(placed(panel.layout)).toEqual(placed(all))
         expect(panel.layout.reads.map(r => r.id)).toEqual(
-          placeTubeMap(topology, { ...options, facet: panel.facet }).reads.map(
+          placeTubeMap(topology, spec, { panel: panel.facet }).reads.map(
             r => r.id,
           ),
         )
@@ -1085,12 +1152,11 @@ describe('layoutTubeMap', () => {
     })
 
     it('is one panel of placeTubeMap unfaceted, or with no reads to split', () => {
-      for (const options of [
-        {},
-        { facetBy: null },
-        { facetBy: 'read_group' as const, focusReadNames: ['none'] },
-      ]) {
-        const { panels, bounds } = placeFacets(topology, options)
+      for (const [spec, host] of [
+        [{}, {}],
+        [{ facet: { field: 'read_group' } }, { focusReadNames: ['none'] }],
+      ] as const) {
+        const { panels, bounds } = placeFacets(topology, spec, host)
         expect(panels).toHaveLength(1)
         expect(panels[0]!.facet).toBeUndefined()
         expect(panels[0]!.offsetY).toBe(0)
@@ -1103,13 +1169,12 @@ describe('layoutTubeMap', () => {
 
     it('keeps read band ids unique across panels, and haplotype bands shared', () => {
       const banded = layoutTopology(nodes, tracks, reads, {
-        mergeNodes: false,
-        layers: [
-          { data: 'haplotypes', stat: 'coarsen' },
-          { data: 'reads', stat: 'coarsen' },
-        ],
+        tubes: { stat: 'band' },
+        reads: { stat: 'band' },
       })!
-      const { panels } = placeFacets(banded, { facetBy: 'sample_name' })
+      const { panels } = placeFacets(banded, {
+        facet: { field: 'sample_name' },
+      })
       expect(panels).toHaveLength(2)
       const ofKind = (haplotype: boolean) =>
         panels.map(p =>
@@ -1147,21 +1212,19 @@ describe('layoutTubeMap', () => {
           .filter(t => t.type === 'haplotype')
           .map(t => t.name)
           .sort()
-      const withReads = layoutTopology(nodes, samples, reads, {
-        mergeNodes: false,
-      })!
-      const options = {
-        mappingQualityCutoff: 10,
-        facetBy: 'haplotype_sample' as const,
+      const withReads = layoutTopology(nodes, samples, reads)!
+      const spec: TubeMapSpec = {
+        ...mappedAtLeast(10),
+        facet: { field: 'sample' },
       }
 
       it('splits the haplotypes beside the reference by sample, the unnamed last, and puts the reads after', () => {
-        const subsets = facetHaplotypes(withReads, options)
+        const subsets = facetSamples(withReads, spec)
         expect(subsets.map(s => s.facet)).toEqual([
-          { by: 'haplotype_sample', key: 'HG1' },
-          { by: 'haplotype_sample', key: 'HG2' },
-          { by: 'haplotype_sample', key: null },
-          { by: 'haplotype_sample', reads: true },
+          { field: 'sample', key: 'HG1' },
+          { field: 'sample', key: 'HG2' },
+          { field: 'sample', key: null },
+          { field: 'sample', reads: true },
         ])
         expect(subsets.map(s => s.tracks.map(t => t.name))).toEqual([
           ['GRCh38#0#chr1', 'HG1#1#chr1', 'HG1#2#chr1', 'HG1#2#chr1'],
@@ -1178,8 +1241,8 @@ describe('layoutTubeMap', () => {
       })
 
       it('stacks panels that keep the reference and share node order and x', () => {
-        const { panels } = placeFacets(withReads, options)
-        const all = placeTubeMap(withReads, options)
+        const { panels } = placeFacets(withReads, spec)
+        const all = placeTubeMap(withReads, spec)
         expect(panels.map(p => haplotypes(p.layout))).toEqual([
           ['GRCh38#0#chr1', 'HG1#1#chr1', 'HG1#2#chr1', 'HG1#2#chr1'],
           ['GRCh38#0#chr1', 'HG2#1#chr1'],
@@ -1205,11 +1268,8 @@ describe('layoutTubeMap', () => {
       })
 
       it('places each panel as placeTubeMap does its facet', () => {
-        for (const panel of placeFacets(withReads, options).panels) {
-          const alone = placeTubeMap(withReads, {
-            ...options,
-            facet: panel.facet,
-          })
+        for (const panel of placeFacets(withReads, spec).panels) {
+          const alone = placeTubeMap(withReads, spec, { panel: panel.facet })
           expect(haplotypes(alone)).toEqual(haplotypes(panel.layout))
           expect(alone.shapes).toEqual(panel.layout.shapes)
         }
@@ -1217,12 +1277,9 @@ describe('layoutTubeMap', () => {
 
       it("bands each panel's haplotypes by their share of the panel, under ids unique across the stack", () => {
         const banded = layoutTopology(nodes, samples, [], {
-          mergeNodes: false,
-          layers: [{ data: 'haplotypes', stat: 'coarsen' }],
+          tubes: { stat: 'band' },
         })!
-        const { panels } = placeFacets(banded, {
-          facetBy: 'haplotype_sample',
-        })
+        const { panels } = placeFacets(banded, { facet: { field: 'sample' } })
         const shares = panels.map(p =>
           p.layout.reads
             .map(band => {
@@ -1240,15 +1297,13 @@ describe('layoutTubeMap', () => {
         const ids = panels.flatMap(p => p.layout.reads.map(band => band.id))
         expect(new Set(ids).size).toBe(ids.length)
         expect(
-          new Set(panels.flatMap(p => [...p.layout.coarsenedEdgeMeta.keys()])),
+          new Set(panels.flatMap(p => [...p.layout.bandMeta.keys()])),
         ).toEqual(new Set(ids))
       })
 
       it('is one panel with no haplotype beside the reference', () => {
-        const alone = layoutTopology(nodes, samples.slice(0, 1), reads, {
-          mergeNodes: false,
-        })!
-        const { panels } = placeFacets(alone, options)
+        const alone = layoutTopology(nodes, samples.slice(0, 1), reads)!
+        const { panels } = placeFacets(alone, spec)
         expect(panels).toHaveLength(1)
         expect(panels[0]!.facet).toBeUndefined()
         expect(panels[0]!.haplotypeCount).toBe(0)
@@ -1256,22 +1311,26 @@ describe('layoutTubeMap', () => {
 
       it('holds reads in the reads panel alone', () => {
         const read = { read_group: 'A', sample_name: 'S1' }
-        expect(
-          facetHoldsRead({ by: 'haplotype_sample', key: 'HG1' }, read),
-        ).toBe(false)
-        expect(
-          facetHoldsRead({ by: 'haplotype_sample', reads: true }, read),
-        ).toBe(true)
-        expect(facetHoldsRead({ by: 'read_group', key: 'A' }, read)).toBe(true)
-        expect(facetHoldsRead({ by: 'sample_name', key: null }, read)).toBe(
+        expect(facetHoldsRead({ field: 'sample', key: 'HG1' }, read)).toBe(
           false,
         )
-        expect(facetHoldsRead({ by: 'sample_name', key: null }, {})).toBe(true)
+        expect(facetHoldsRead({ field: 'sample', reads: true }, read)).toBe(
+          true,
+        )
+        expect(facetHoldsRead({ field: 'read_group', key: 'A' }, read)).toBe(
+          true,
+        )
+        expect(facetHoldsRead({ field: 'sample_name', key: null }, read)).toBe(
+          false,
+        )
+        expect(facetHoldsRead({ field: 'sample_name', key: null }, {})).toBe(
+          true,
+        )
       })
     })
   })
 
-  it('coarsens haplotypes by edge when there are no reads, keeping track 0 as the reference', () => {
+  it('bands haplotypes by edge, keeping track 0 as the reference', () => {
     const fourWay: InputTrack[] = [
       { id: 0, name: 'ref', sequence: ['1', '2', '4'], sourceTrackID: 0 },
       // No `name`: with no track carrying a ruler coordinate,
@@ -1283,18 +1342,17 @@ describe('layoutTubeMap', () => {
       { id: 3, name: 'alt3', sequence: ['1', '3', '4'], sourceTrackID: 0 },
     ]
     const layout = layoutTubeMap(nodes, fourWay, [], {
-      mergeNodes: false,
-      coarsenedReadView: true,
+      tubes: { stat: 'band' },
     })!
     const haplotypes = layout.tracks.filter(t => t.type === 'haplotype')
     expect(haplotypes.map(t => t.id)).toEqual([0])
-    expect(layout.coarsenedEdgeMeta.size).toBeGreaterThan(0)
+    expect(layout.bandMeta.size).toBeGreaterThan(0)
     layout.nodes.forEach(node => {
       expect(nodeOutlinePath(node)).not.toContain('NaN')
     })
   })
 
-  describe('layers', () => {
+  describe('stats', () => {
     // Three haplotypes over the bubble and reads on both alleles
     const threeWay: InputTrack[] = [
       ...tracks,
@@ -1311,25 +1369,22 @@ describe('layoutTubeMap', () => {
       sourceTrackID: 1,
       finalNodeCoverLength: 1,
     }))
-    const layered = (readStat?: 'coarsen') =>
+    const layered = (readStat?: 'band') =>
       layoutTubeMap(nodes, threeWay, reads, {
-        mergeNodes: false,
-        layers: [
-          { data: 'haplotypes', stat: 'coarsen' },
-          { data: 'reads', ...(readStat ? { stat: readStat } : {}) },
-        ],
+        tubes: { stat: 'band' },
+        reads: { stat: readStat },
       })!
     const bands = (layout: TubeMapLayout) =>
       layout.reads.filter(r => r.haplotypeShare !== undefined)
 
     it('bands the haplotypes with the reads on screen', () => {
       const layout = layered()
-      expect(layout.coarsened.haplotypes).toEqual({
+      expect(layout.banded.tubes).toEqual({
         unit: 'haplotype',
         total: 2,
         reverse: false,
       })
-      expect(layout.coarsened.reads).toBeUndefined()
+      expect(layout.banded.reads).toBeUndefined()
       expect(
         layout.tracks.filter(t => t.type === 'haplotype').map(t => t.id),
       ).toEqual([0])
@@ -1342,20 +1397,18 @@ describe('layoutTubeMap', () => {
       ).toEqual(['r1', 'r2', 'r3', 'r4'])
     })
 
-    it('keeps band ids and labels apart when both layers band', () => {
-      const layout = layered('coarsen')
-      expect(layout.coarsened.haplotypes?.total).toBe(2)
-      expect(layout.coarsened.reads).toEqual({
+    it('keeps band ids and labels apart when both parts band', () => {
+      const layout = layered('band')
+      expect(layout.banded.tubes?.total).toBe(2)
+      expect(layout.banded.reads).toEqual({
         unit: 'read',
         total: 4,
         reverse: false,
       })
       const ids = layout.reads.map(r => r.id)
       expect(new Set(ids).size).toBe(ids.length)
-      expect([...layout.coarsenedEdgeMeta.keys()].sort()).toEqual(
-        [...ids].sort(),
-      )
-      const labelOf = (id: number) => layout.coarsenedEdgeMeta.get(id)!.label
+      expect([...layout.bandMeta.keys()].sort()).toEqual([...ids].sort())
+      const labelOf = (id: number) => layout.bandMeta.get(id)!.label
       for (const band of layout.reads) {
         expect(labelOf(band.id)).toMatch(
           band.haplotypeShare === undefined ? / reads?: / : / haplotypes? \(/,
@@ -1364,7 +1417,7 @@ describe('layoutTubeMap', () => {
     })
 
     it('stacks the reads under the banded haplotypes without overlapping a node', () => {
-      for (const layout of [layered(), layered('coarsen')]) {
+      for (const layout of [layered(), layered('band')]) {
         const placedNodes = layout.nodes.filter(n => n.order >= 0)
         for (const a of placedNodes) {
           for (const b of placedNodes) {
@@ -1401,19 +1454,35 @@ describe('layoutTubeMap', () => {
         expectFiniteGeometry(layout)
       }
     })
+  })
 
-    it('reads coarsenedReadView as the layers it stands for', () => {
-      const shorthand = layoutTubeMap(nodes, threeWay, reads, {
-        mergeNodes: false,
-        coarsenedReadView: true,
-      })!
-      expect(shorthand).toEqual(
-        layoutTubeMap(nodes, threeWay, reads, {
-          mergeNodes: false,
-          layers: [{ data: 'haplotypes' }, { data: 'reads', stat: 'coarsen' }],
-        }),
+  describe('topologySpec', () => {
+    const spec: TubeMapSpec = {
+      transform: MERGE,
+      nodes: { encoding: { width: { scale: { type: 'log' } } } },
+      tubes: { stat: 'band' },
+      reads: {
+        show: true,
+        stat: 'band',
+        filter: [{ field: 'mapping_quality', gte: 30 }],
+      },
+      facet: { field: 'read_group' },
+    }
+
+    it('keeps the parts a topology reads and leaves placement its own', () => {
+      expect(topologySpec(spec)).toEqual({
+        transform: MERGE,
+        nodes: spec.nodes,
+        tubes: spec.tubes,
+        reads: { show: true, stat: 'band' },
+      })
+      expect(topologySpec({ facet: { field: 'sample' } })).toEqual({})
+    })
+
+    it('lays out one topology for every placement of it', () => {
+      expect(layoutTopology(nodes, tracks, [], spec)).toEqual(
+        layoutTopology(nodes, tracks, [], topologySpec(spec)),
       )
-      expect(shorthand.coarsened.haplotypes).toBeUndefined()
     })
   })
 })

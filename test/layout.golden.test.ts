@@ -11,11 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { curvePaths } from '../src/geometry.ts'
 import { layoutTopology, layoutTubeMap, placeFacets } from '../src/layout.ts'
 
-import type {
-  FacetOptions,
-  LayoutOptions,
-  TubeMapLayout,
-} from '../src/layout.ts'
+import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
 import type { InputNode, InputTrack } from '../src/types.ts'
 
 interface Dataset {
@@ -30,25 +26,36 @@ function fixture(name: string): Dataset {
   ) as Dataset
 }
 
-const VARIANTS: Record<string, LayoutOptions> = {
-  default: {},
-  compressed: { nodeWidthOption: 'compressed' },
-  fixed: { nodeWidthOption: 'fixed' },
-  unmerged: { mergeNodes: false },
-  coarsened: { coarsenedReadView: true },
-  'coarsened-ignore-strand': { coarsenedReadView: true, ignoreStrand: true },
+const MERGE: TubeMapSpec['transform'] = [{ type: 'merge' }]
+const LOG_NODES: TubeMapSpec['nodes'] = {
+  encoding: { width: { scale: { type: 'log' } } },
 }
 
-const READ_VARIANTS: Record<string, LayoutOptions> = {
-  'no-reads': { showReads: false },
-  'banded-haplotypes': {
-    layers: [{ data: 'haplotypes', stat: 'coarsen' }, { data: 'reads' }],
-  },
+// `coarsened` bands the reads, or the haplotypes of a graph with no reads
+function variants(hasReads: boolean): Record<string, TubeMapSpec> {
+  const banded: TubeMapSpec = hasReads
+    ? { reads: { stat: 'band' } }
+    : { tubes: { stat: 'band' } }
+  return {
+    default: { transform: MERGE },
+    compressed: { transform: MERGE, nodes: LOG_NODES },
+    fixed: { transform: MERGE, nodes: { encoding: { width: { value: 84 } } } },
+    unmerged: {},
+    coarsened: { transform: MERGE, ...banded },
+    'coarsened-ignore-strand': {
+      transform: [{ type: 'merge' }, { type: 'unstrand' }],
+      ...banded,
+    },
+  }
+}
+
+const READ_VARIANTS: Record<string, TubeMapSpec> = {
+  'no-reads': { transform: MERGE, reads: { show: false } },
+  'banded-haplotypes': { transform: MERGE, tubes: { stat: 'band' } },
   'banded-haplotypes-and-reads': {
-    layers: [
-      { data: 'haplotypes', stat: 'coarsen' },
-      { data: 'reads', stat: 'coarsen' },
-    ],
+    transform: MERGE,
+    tubes: { stat: 'band' },
+    reads: { stat: 'band' },
   },
 }
 
@@ -67,7 +74,7 @@ function describeLayout(layout: TubeMapLayout | undefined) {
   }: T) => rest
   // One banded layer as itself, so a single-layer golden reads as it did
   // before layers
-  const coarsenings = Object.values(layout.coarsened)
+  const coarsenings = Object.values(layout.banded)
   return {
     bounds: layout.bounds,
     maxOrder: layout.maxOrder,
@@ -87,7 +94,7 @@ function describeLayout(layout: TubeMapLayout | undefined) {
     ].map(withoutName),
     corners: corners.map(withoutName),
     verticalRectangles: verticalRectangles.map(withoutName),
-    bands: [...layout.coarsenedEdgeMeta].map(([id, meta]) => ({ id, ...meta })),
+    bands: [...layout.bandMeta].map(([id, meta]) => ({ id, ...meta })),
   }
 }
 
@@ -103,13 +110,13 @@ function goldenText(value: Record<string, unknown>): string {
 
 // A variant that lays out the same as an earlier one is pinned as a pointer to
 // it, so the files stay one per layout path rather than one per option
-function goldens(data: Dataset, variants: Record<string, LayoutOptions>) {
+function goldens(data: Dataset, specs: Record<string, TubeMapSpec>) {
   const seen = new Map<string, string>()
   return new Map(
-    Object.entries(variants).map(([variant, options]) => {
+    Object.entries(specs).map(([variant, spec]) => {
       const text = goldenText(
         describeLayout(
-          layoutTubeMap(data.nodes, data.tracks, data.reads, options),
+          layoutTubeMap(data.nodes, data.tracks, data.reads, spec),
         ),
       )
       const earlier = seen.get(text)
@@ -133,10 +140,11 @@ function expectGolden(name: string, text: string | undefined) {
 describe('layoutTubeMap golden output', () => {
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     const data = fixture(`example-${n}`)
-    const texts = goldens(
-      data,
-      data.reads.length > 0 ? { ...VARIANTS, ...READ_VARIANTS } : VARIANTS,
-    )
+    const hasReads = data.reads.length > 0
+    const texts = goldens(data, {
+      ...variants(hasReads),
+      ...(hasReads ? READ_VARIANTS : {}),
+    })
     for (const [variant, text] of texts) {
       it(`example ${n}, ${variant}`, async () => {
         await expectGolden(`example-${n}.${variant}`, text)
@@ -147,18 +155,21 @@ describe('layoutTubeMap golden output', () => {
   // A window of NA12878 reads with reverse-strand alignments, which none of
   // the demo examples have
   describe('snp1kg-BRCA1 17:1-100', () => {
-    const variants: Record<string, LayoutOptions> = {
-      ...VARIANTS,
+    const specs: Record<string, TubeMapSpec> = {
+      ...variants(true),
       ...READ_VARIANTS,
       // This GAM's mapping qualities run to 1199, so 500 splits its reads
-      'mapq-500': { mappingQualityCutoff: 500 },
+      'mapq-500': {
+        transform: MERGE,
+        reads: { filter: [{ field: 'mapping_quality', gte: 500 }] },
+      },
     }
     let data: Dataset
     let texts: Map<string, string>
 
     beforeAll(() => {
       data = fixture('brca1')
-      texts = goldens(data, variants)
+      texts = goldens(data, specs)
     })
 
     it('has reverse-strand reads for the strand paths to act on', () => {
@@ -166,7 +177,7 @@ describe('layoutTubeMap golden output', () => {
       expect(layout?.reads.some(r => r.is_reverse === true)).toBe(true)
     })
 
-    for (const variant of Object.keys(variants)) {
+    for (const variant of Object.keys(specs)) {
       it(variant, async () => {
         await expectGolden(`brca1.${variant}`, texts.get(variant))
       })
@@ -179,11 +190,11 @@ describe('layoutTubeMap golden output', () => {
 async function expectFacetGoldens(
   name: string,
   data: Dataset,
-  options: LayoutOptions & FacetOptions,
+  spec: TubeMapSpec,
   pinned?: readonly number[],
 ) {
-  const topology = layoutTopology(data.nodes, data.tracks, data.reads, options)!
-  const { panels, bounds } = placeFacets(topology, options)
+  const topology = layoutTopology(data.nodes, data.tracks, data.reads, spec)!
+  const { panels, bounds } = placeFacets(topology, spec)
   await expectGolden(
     name,
     goldenText({
@@ -191,7 +202,7 @@ async function expectFacetGoldens(
       panels: panels.map(({ facet, readCount, haplotypeCount, offsetY }) => ({
         facet,
         readCount,
-        ...(facet?.by === 'haplotype_sample' && { haplotypeCount }),
+        ...(facet?.field === 'sample' && { haplotypeCount }),
         offsetY,
       })),
     }),
@@ -215,24 +226,21 @@ describe('placeFacets golden output', () => {
     read_group: [`RG1`, `RG2`, `RG1`, `RG2`, null][i] ?? null,
     sample_name: i < 3 ? 'S1' : 'S2',
   }))
-  const variants: Record<string, LayoutOptions & FacetOptions> = {
-    'facet-read-group': { facetBy: 'read_group' },
-    'facet-sample': { facetBy: 'sample_name' },
+  const specs: Record<string, TubeMapSpec> = {
+    'facet-read-group': { transform: MERGE, facet: { field: 'read_group' } },
+    'facet-sample': { transform: MERGE, facet: { field: 'sample_name' } },
     'facet-read-group-coarsened': {
-      facetBy: 'read_group',
-      coarsenedReadView: true,
+      transform: MERGE,
+      facet: { field: 'read_group' },
+      reads: { stat: 'band' },
     },
     // No demo haplotype has a PanSN name, so they share one panel and the
     // reads take another
-    'facet-haplotype-sample': { facetBy: 'haplotype_sample' },
+    'facet-haplotype-sample': { transform: MERGE, facet: { field: 'sample' } },
   }
-  for (const [variant, options] of Object.entries(variants)) {
+  for (const [variant, spec] of Object.entries(specs)) {
     it(`example 6, ${variant}`, async () => {
-      await expectFacetGoldens(
-        `example-6.${variant}`,
-        { ...data, reads },
-        options,
-      )
+      await expectFacetGoldens(`example-6.${variant}`, { ...data, reads }, spec)
     })
   }
 
@@ -256,15 +264,19 @@ describe('placeFacets golden output', () => {
     })
 
     it('facet-haplotype-sample', async () => {
-      const options: FacetOptions = { facetBy: 'haplotype_sample' }
-      const topology = layoutTopology(chrM.nodes, chrM.tracks, chrM.reads)!
-      const last = placeFacets(topology, options).panels.length - 1
-      await expectFacetGoldens(
-        'hprc-chrM.facet-haplotype-sample',
-        chrM,
-        options,
-        [0, 1, last],
-      )
+      const spec: TubeMapSpec = { transform: MERGE, facet: { field: 'sample' } }
+      const topology = layoutTopology(
+        chrM.nodes,
+        chrM.tracks,
+        chrM.reads,
+        spec,
+      )!
+      const last = placeFacets(topology, spec).panels.length - 1
+      await expectFacetGoldens('hprc-chrM.facet-haplotype-sample', chrM, spec, [
+        0,
+        1,
+        last,
+      ])
     })
   })
 
@@ -281,9 +293,10 @@ describe('placeFacets golden output', () => {
         'micb-kir3dl1.facet-haplotype-sample-banded',
         micb,
         {
-          facetBy: 'haplotype_sample',
-          nodeWidthOption: 'compressed',
-          layers: [{ data: 'haplotypes', stat: 'coarsen' }, { data: 'reads' }],
+          transform: MERGE,
+          facet: { field: 'sample' },
+          nodes: LOG_NODES,
+          tubes: { stat: 'band' },
         },
         [1, 3],
       )
@@ -314,8 +327,9 @@ describe('placeFacets golden output', () => {
         goldenText(
           describeLayout(
             layoutTubeMap(sv.nodes, sv.tracks, sv.reads, {
-              nodeWidthOption: 'compressed',
-              layers: [{ data: 'haplotypes', stat: 'coarsen' }],
+              transform: MERGE,
+              nodes: LOG_NODES,
+              tubes: { stat: 'band' },
             }),
           ),
         ),
@@ -331,9 +345,10 @@ describe('placeFacets golden output', () => {
   // one, for 33. That walk leaves the flank forward and visits most of its
   // nodes in reverse.
   describe('hprc-chr16-inversion GRCh38#chr16:75207100-75207400', () => {
-    const banded: LayoutOptions = {
-      nodeWidthOption: 'compressed',
-      layers: [{ data: 'haplotypes', stat: 'coarsen' }],
+    const banded: TubeMapSpec = {
+      transform: MERGE,
+      nodes: LOG_NODES,
+      tubes: { stat: 'band' },
     }
     let inversion: Dataset
     beforeAll(() => {
@@ -357,7 +372,7 @@ describe('placeFacets golden output', () => {
         inversion.reads,
         banded,
       )!
-      const labels = [...layout.coarsenedEdgeMeta.values()].map(m => m.label)
+      const labels = [...layout.bandMeta.values()].map(m => m.label)
       expect(labels).toContain(
         '33 haplotypes (63%): Node 76235196 → Node 76236408',
       )

@@ -28,8 +28,6 @@ import type {
 type MaybeUnset<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
 type MaybeUnplacedNode = MaybeUnset<LayoutNode, 'x' | 'y'>
 
-export type NodeWidthOption = 'normal' | 'compressed' | 'small' | 'fixed'
-
 // The fields of a placed track a renderer colors it by. Shapes carry only the
 // track's id, so a renderer can recolor without laying out again.
 export interface ColorableTrack {
@@ -42,99 +40,141 @@ export interface ColorableTrack {
   haplotypeShare?: HaplotypeShare
 }
 
-export type LayerData = 'haplotypes' | 'reads'
+// A step over the graph before layout. `merge` joins chains of nodes with no
+// branch between them; `unstrand` drops strand from every band, so (+A→+B)
+// and (-B→-A) band together. A fold is graph-fold's, which a host runs on the
+// graph before it reaches this layout, so it is no step here.
+export type TubeMapStep = { type: 'merge' } | { type: 'unstrand' }
 
-// A track set placement draws, and the stat it runs first. `coarsen` turns
-// the set into one band per edge; banded haplotypes keep the reference's lane.
-export interface Layer {
-  data: LayerData
-  stat?: 'coarsen'
+// ggplot2's stat: each walk or read as itself, or one band per edge, as thick
+// as the walks or reads taking it
+export type Stat = 'identity' | 'band'
+
+// A part's tracks: the haplotype tubes, or the reads
+export type Part = 'tubes' | 'reads'
+
+// A linear scale through zero: `domain[1]` maps to `range[1]`
+export type ZeroAnchored = readonly [0, number]
+
+export interface LinearScale {
+  type?: 'linear'
+  domain: ZeroAnchored
+  range: ZeroAnchored
 }
 
-// The options a topology fixes. trackWidth, the layers and ignoreStrand leave
-// node order alone, but the topology measures x from placing every track and
-// read under them.
-export interface TopologyOptions {
-  mergeNodes?: boolean
-  showReads?: boolean
-  // Shorthand for `layers` when those are unset: band the reads, or the
-  // haplotypes when no reads were loaded
-  coarsenedReadView?: boolean
-  // The haplotypes draw first and the reads stack under them, each data under
-  // the stat of its first layer here
-  layers?: readonly Layer[]
-  ignoreStrand?: boolean
-  // normal: width is sequence length, at `charWidth` per base
-  // compressed: log2 of sequence length
-  // small: linear in sequence length, at `basesPerPixel`
-  // fixed: every node one width
-  nodeWidthOption?: NodeWidthOption
-  charWidth?: number
-  // the bases one px stands for under `small`; unset, a character stands for
-  // 100 bases, about 11.9 a px
-  basesPerPixel?: number
-  // a haplotype tube's width in layout px, where no `freq` scales it
-  trackWidth?: number
-  // how `freq` widens a tube: log grows slowly, as sequenceTubeMap draws vg's
-  // frequencies; linear makes a walk standing for n haplotypes n tubes wide,
-  // so widths compare as counts
-  freqWidth?: 'log' | 'linear'
+// ggplot2's `width` aesthetic: a node is a box as long as its sequence. By
+// length unscaled, a base per character at the host's `charWidth`, so a
+// label's letters sit over their bases; by a linear scale, `domain[1]` bases
+// to `range[1]` px, a character narrower; by a log scale, log2 of the length
+// in characters; by a value, that many px for every node.
+export type NodeWidth =
+  | { field?: 'length'; scale?: { type?: 'linear' } | LinearScale }
+  | { field?: 'length'; scale: { type: 'log' } }
+  | { value: number }
+
+// A haplotype tube's width. By a value, every tube that wide, frequencies
+// unread. By `frequency` under a log scale, sequenceTubeMap's (ln f + 1) × 4
+// px, and `invalid` px (15) for a tube with no frequency, or for every tube
+// when none is above 1; under a linear scale, `domain[1]` haplotypes to
+// `range[1]` px (unset, 15 px a haplotype), so widths compare as counts.
+export type TubeWidth =
+  | { value: number }
+  | { field: 'frequency'; scale?: { type?: 'log'; invalid?: number } }
+  | {
+      field: 'frequency'
+      scale: { type: 'linear'; domain?: ZeroAnchored; range?: ZeroAnchored }
+    }
+
+// A read kept by every predicate draws
+export interface ReadPredicate {
+  field: 'mapping_quality'
+  gte: number
 }
 
 export const READ_FACET_FIELDS = ['read_group', 'sample_name'] as const
-export type ReadFacetBy = (typeof READ_FACET_FIELDS)[number]
+export type ReadFacetField = (typeof READ_FACET_FIELDS)[number]
 // A read field, or the sample in the haplotypes' PanSN names
-export const FACET_FIELDS = [...READ_FACET_FIELDS, 'haplotype_sample'] as const
-export type FacetBy = (typeof FACET_FIELDS)[number]
+export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample'] as const
+export type FacetField = (typeof FACET_FIELDS)[number]
+
+// How a tube map draws, as a grammar of graphics: bandage-core's
+// agent-docs/graph-grammar.md, the words GraphGenomeViewer, BandageJS,
+// haplotubemap, ggbandage and ggtubemap share. layoutTopology reads
+// `transform`, `nodes`, `tubes`, and `reads.show` and `reads.stat`
+// (topologySpec); placement reads `reads.filter` and `facet`. Haplotypes draw
+// first and the reads stack under them.
+export interface TubeMapSpec {
+  // run in order; unset is none
+  transform?: readonly TubeMapStep[] | undefined
+  nodes?:
+    | { encoding?: { width?: NodeWidth | undefined } | undefined }
+    | undefined
+  // banded haplotypes leave the reference its own lane
+  tubes?:
+    | {
+        stat?: Stat | undefined
+        encoding?: { strokeWidth?: TubeWidth | undefined } | undefined
+      }
+    | undefined
+  reads?:
+    | {
+        show?: boolean | undefined
+        stat?: Stat | undefined
+        filter?: readonly ReadPredicate[] | undefined
+      }
+    | undefined
+  // one panel per value of this field, stacked
+  facet?: { field: FacetField } | undefined
+}
+
+// What a host measures for the topology, beside the spec: its label font's
+// character width, in px, which sizes nodes by length unscaled
+export interface TopologyHost {
+  charWidth?: number | undefined
+}
 
 // One panel's subset. A read facet keeps every haplotype and the reads whose
-// `by` field is `key`, or that lack one when `key` is null. A haplotype facet
-// keeps the reference and no reads, plus the haplotypes of sample `key`, or
-// those with no PanSN sample when `key` is null; its `reads` panel keeps the
+// `field` is `key`, or that lack one when `key` is null. A sample facet keeps
+// the reference and no reads, plus the haplotypes of sample `key`, or those
+// with no PanSN sample when `key` is null; its `reads` panel keeps the
 // reference and the reads.
 export interface ReadFacet {
-  by: ReadFacetBy
+  field: ReadFacetField
   key: string | null
 }
-export type HaplotypeFacet =
-  | { by: 'haplotype_sample'; key: string | null }
-  | { by: 'haplotype_sample'; reads: true }
-export type Facet = ReadFacet | HaplotypeFacet
+export type SampleFacet =
+  | { field: 'sample'; key: string | null }
+  | { field: 'sample'; reads: true }
+export type Facet = ReadFacet | SampleFacet
 
-// Which of a topology's tracks and reads a placement draws
-export interface PlacementOptions {
-  mappingQualityCutoff?: number
-  focusReadNames?: string[] | null
-  facet?: Facet | undefined
+// What a host decides for a placement, beside the spec: the reads its user
+// picked to show alone, and the one panel to place
+export interface PlacementHost {
+  focusReadNames?: readonly string[] | null | undefined
+  panel?: Facet | undefined
 }
 
-export interface FacetOptions extends PlacementOptions {
-  // One panel per value of this field
-  facetBy?: FacetBy | null
-}
+export type LayoutHost = TopologyHost & Omit<PlacementHost, 'panel'>
 
-export interface LayoutOptions extends TopologyOptions, PlacementOptions {}
+export type BandUnit = 'read' | 'haplotype'
 
-export type CoarsenedUnit = 'read' | 'haplotype'
-
-// A coarsened band's count of contributing reads or haplotypes and its label,
-// keyed by the band's synthetic track id, unique across layers
-export interface CoarsenedEdgeMeta {
+// A band's count of contributing reads or haplotypes and its label, keyed by
+// the band's synthetic track id, unique across parts
+export interface BandMeta {
   count: number
   label: string
 }
 
-// What a layer's coarsening drew as bands, how many reads or haplotypes it
-// banded (counting a deduplicated walk `freq` times), and whether any band
-// runs reverse-strand
-export interface Coarsening {
-  unit: CoarsenedUnit
+// What a part drew as bands, how many reads or haplotypes it banded (counting
+// a deduplicated walk `freq` times), and whether any band runs reverse-strand
+export interface Banding {
+  unit: BandUnit
   total: number
   reverse: boolean
 }
 
-// Each layer that drew bands, by its data
-export type Coarsenings = Partial<Record<LayerData, Coarsening>>
+// Each part that drew bands
+export type Bandings = Partial<Record<Part, Banding>>
 
 export interface TubeMapLayout {
   // 1-indexed with a hole at 0: a signed index
@@ -151,8 +191,8 @@ export interface TubeMapLayout {
   maxOrder: number
   // the name of the track that carries a coordinate for the ruler
   trackForRuler: string | undefined
-  coarsenedEdgeMeta: Map<number, CoarsenedEdgeMeta>
-  coarsened: Coarsenings
+  bandMeta: Map<number, BandMeta>
+  banded: Bandings
 }
 
 // A node before placement gives it a y and the reads through it
@@ -164,11 +204,33 @@ export type TopologyNode = Omit<
 // A haplotype or read before placement gives it a width and lanes
 export type TopologyTrack = Omit<Track, 'path' | 'width'>
 
+// The parts of a spec a topology fixes. Stats and tube widths leave node
+// order alone, but the topology measures x from placing every track and read
+// under them.
+export type TopologySpec = Pick<
+  TubeMapSpec,
+  'transform' | 'nodes' | 'tubes'
+> & {
+  reads?: Pick<NonNullable<TubeMapSpec['reads']>, 'show' | 'stat'> | undefined
+}
+
+// The parts of `spec` layoutTopology reads, so a host can key a cache of
+// topologies on them
+export function topologySpec(spec: TubeMapSpec): TopologySpec {
+  const { transform, nodes, tubes, reads } = spec
+  const kept: TopologySpec = { transform, nodes, tubes }
+  if (reads?.show !== undefined || reads?.stat !== undefined) {
+    kept.reads = { show: reads.show, stat: reads.stat }
+  }
+  return kept
+}
+
 // What every placement of one input shares: the merged, ordered and oriented
 // nodes with their widths and x positions, and the oriented haplotypes and
 // reads. A placement reads it and never changes it.
 export interface TubeMapTopology {
-  options: Required<TopologyOptions>
+  spec: TopologySpec
+  host: TopologyHost
   // 1-indexed with a hole at 0, like TubeMapLayout.nodes. A node no track or
   // read reaches has order UNREACHABLE_ORDER and no x.
   nodes: readonly TopologyNode[]
@@ -181,46 +243,74 @@ export interface TubeMapTopology {
   trackForRuler: string | undefined
 }
 
-type LayoutConfig = Required<TopologyOptions>
-
-// sequenceTubeMap's character width. The compressed, small and fixed node
-// widths always scale by it and ignore `charWidth`.
+// sequenceTubeMap's character width. Nodes by a scale or a value always
+// measure their outline padding by it and ignore `charWidth`.
 const DEFAULT_CHAR_WIDTH = 8.401
 
-// The coarsened view bands haplotypes only when no reads were loaded, not when
-// a filter hides them all
-function layersFrom(
-  { layers, coarsenedReadView = false, showReads = true }: TopologyOptions,
-  hasReads: boolean,
-): readonly Layer[] {
-  if (layers !== undefined) {
-    return layers
+type NodeSizing =
+  | { by: 'character'; charWidth: number }
+  | { by: 'linear'; basesPerPixel: number }
+  | { by: 'log' }
+  | { by: 'value'; px: number }
+
+type TubeSizing =
+  | { by: 'value'; px: number }
+  | { by: 'log'; invalid: number }
+  | { by: 'linear'; pxPerHaplotype: number }
+
+interface LayoutConfig {
+  merge: boolean
+  unstrand: boolean
+  showReads: boolean
+  stats: Record<Part, Stat>
+  nodeWidth: NodeSizing
+  tubeWidth: TubeSizing
+}
+
+const TUBE_WIDTH = 15
+
+function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
+  if ('value' in width) {
+    return { by: 'value', px: width.value }
   }
-  const coarsen = coarsenedReadView && showReads
-  const stat = (banded: boolean): Pick<Layer, 'stat'> =>
-    banded ? { stat: 'coarsen' } : {}
-  return [
-    { data: 'haplotypes', ...stat(coarsen && !hasReads) },
-    { data: 'reads', ...stat(coarsen && hasReads) },
-  ]
+  const scale = width.scale
+  return scale?.type === 'log'
+    ? { by: 'log' }
+    : scale !== undefined && 'domain' in scale
+      ? { by: 'linear', basesPerPixel: scale.domain[1] / scale.range[1] }
+      : { by: 'character', charWidth }
 }
 
-function statOf(layers: readonly Layer[], data: LayerData) {
-  return layers.find(layer => layer.data === data)?.stat
+function tubeSizing(width: TubeWidth): TubeSizing {
+  if ('value' in width) {
+    return { by: 'value', px: width.value }
+  }
+  const scale = width.scale
+  if (scale?.type === 'linear') {
+    const domain = scale.domain ?? [0, 1]
+    const range = scale.range ?? [0, TUBE_WIDTH]
+    return { by: 'linear', pxPerHaplotype: range[1] / domain[1] }
+  }
+  return { by: 'log', invalid: scale?.invalid ?? TUBE_WIDTH }
 }
 
-function configFrom(options: TopologyOptions, hasReads: boolean): LayoutConfig {
+function configFrom(spec: TopologySpec, host: TopologyHost): LayoutConfig {
+  const steps = spec.transform ?? []
   return {
-    mergeNodes: options.mergeNodes ?? true,
-    showReads: options.showReads ?? true,
-    coarsenedReadView: options.coarsenedReadView ?? false,
-    layers: layersFrom(options, hasReads),
-    ignoreStrand: options.ignoreStrand ?? false,
-    nodeWidthOption: options.nodeWidthOption ?? 'normal',
-    charWidth: options.charWidth ?? DEFAULT_CHAR_WIDTH,
-    basesPerPixel: options.basesPerPixel ?? 100 / DEFAULT_CHAR_WIDTH,
-    trackWidth: options.trackWidth ?? 15,
-    freqWidth: options.freqWidth ?? 'log',
+    merge: steps.some(step => step.type === 'merge'),
+    unstrand: steps.some(step => step.type === 'unstrand'),
+    showReads: spec.reads?.show ?? true,
+    stats: {
+      tubes: spec.tubes?.stat ?? 'identity',
+      reads: spec.reads?.stat ?? 'identity',
+    },
+    nodeWidth: nodeSizing(
+      spec.nodes?.encoding?.width ?? {},
+      host.charWidth ?? DEFAULT_CHAR_WIDTH,
+    ),
+    tubeWidth: tubeSizing(
+      spec.tubes?.encoding?.strokeWidth ?? { field: 'frequency' },
+    ),
   }
 }
 
@@ -272,7 +362,7 @@ interface LayoutState {
   maxOrder: number
   shapes: TrackShapes
   trackForRuler: string | undefined
-  coarsenedEdgeMeta: Map<number, CoarsenedEdgeMeta>
+  bandMeta: Map<number, BandMeta>
 }
 
 function emptyState(config: LayoutConfig): LayoutState {
@@ -290,27 +380,34 @@ function emptyState(config: LayoutConfig): LayoutState {
     maxOrder: -1,
     shapes: emptyTrackShapes(),
     trackForRuler: undefined,
-    coarsenedEdgeMeta: new Map(),
+    bandMeta: new Map(),
   }
 }
 
-// placeTubeMap(layoutTopology(...), options). Undefined when nothing visible
-// is left to draw.
+// placeTubeMap(layoutTopology(...), spec). Undefined when nothing visible is
+// left to draw.
 export function layoutTubeMap(
   inputNodes: readonly InputNode[],
   inputTracks: readonly InputTrack[],
   inputReads: readonly InputTrack[] = [],
-  options: LayoutOptions = {},
+  spec: TubeMapSpec = {},
+  host: LayoutHost = {},
 ): TubeMapLayout | undefined {
-  const topology = layoutTopology(inputNodes, inputTracks, inputReads, options)
-  return topology && placeTubeMap(topology, options)
+  const topology = layoutTopology(
+    inputNodes,
+    inputTracks,
+    inputReads,
+    spec,
+    host,
+  )
+  return topology && placeTubeMap(topology, spec, host)
 }
 
 // Each topology's placement of every track and read, which fixed its x
 const measurements = new WeakMap<TubeMapTopology, TubeMapLayout>()
 
-// Merge, order and orient the nodes under the visible `inputTracks` and, when
-// `showReads`, every primary alignment in `inputReads`, then size them and
+// Merge, order and orient the nodes under the visible `inputTracks` and,
+// unless `reads.show` is false, every primary alignment in `inputReads`, then size them and
 // fix their x positions. Undefined when nothing visible is left to draw.
 // Neither input is modified. Track 0 is the reference the layout straightens.
 // The x gaps between order slots make room for the tracks' turns and slopes,
@@ -319,9 +416,16 @@ export function layoutTopology(
   inputNodes: readonly InputNode[],
   inputTracks: readonly InputTrack[],
   inputReads: readonly InputTrack[] = [],
-  options: TopologyOptions = {},
+  spec: TubeMapSpec = {},
+  host: TopologyHost = {},
 ): TubeMapTopology | undefined {
-  const topology = arrangeTopology(inputNodes, inputTracks, inputReads, options)
+  const topology = arrangeTopology(
+    inputNodes,
+    inputTracks,
+    inputReads,
+    topologySpec(spec),
+    { charWidth: host.charWidth },
+  )
   if (topology === undefined) {
     return undefined
   }
@@ -335,18 +439,19 @@ export function layoutTopology(
   return topology
 }
 
-// Lay out the haplotypes and reads `options` keep at the topology's x
-// positions, stacking each read under the nodes it visits. When they keep
-// everything, this returns the placement layoutTopology measured x from, the
-// same object on every such call.
+// Lay out the haplotypes of `host.panel` and the reads it and `spec`'s
+// `reads.filter` keep at the topology's x positions, stacking each read under
+// the nodes it visits. When they keep everything, this returns the placement
+// layoutTopology measured x from, the same object on every such call.
 export function placeTubeMap(
   topology: TubeMapTopology,
-  options: PlacementOptions = {},
+  spec: Pick<TubeMapSpec, 'reads'> = {},
+  host: PlacementHost = {},
 ): TubeMapLayout {
   return placeSubset(
     topology,
-    selectTracks(topology, options.facet),
-    selectReads(topology, options),
+    selectTracks(topology, host.panel),
+    selectReads(topology, readFilter(spec, host), host.panel),
   )
 }
 
@@ -368,9 +473,10 @@ function arrangeTopology(
   inputNodes: readonly InputNode[],
   inputTracks: readonly InputTrack[],
   inputReads: readonly InputTrack[],
-  options: TopologyOptions,
+  spec: TopologySpec,
+  host: TopologyHost,
 ): TubeMapTopology | undefined {
-  const state = emptyState(configFrom(options, inputReads.length > 0))
+  const state = emptyState(configFrom(spec, host))
 
   if (inputNodes.length === 0 || inputTracks.length === 0) {
     return undefined
@@ -423,7 +529,7 @@ function arrangeTopology(
   generateTrackIndexSequences(state, state.reads)
   generateNodeWidth(state)
 
-  if (state.config.mergeNodes) {
+  if (state.config.merge) {
     generateNodeSuccessors(state)
     generateNodeOrder(state)
     reverseReversedReads(state)
@@ -446,7 +552,8 @@ function arrangeTopology(
   generateTrackIndexSequences(state, state.reads)
 
   return {
-    options: state.config,
+    spec,
+    host,
     nodes: state.nodes,
     tracks: state.tracks,
     reads: state.reads,
@@ -456,27 +563,43 @@ function arrangeTopology(
   }
 }
 
+// The spec's read predicates and the host's focus, which every panel applies
+interface ReadFilter {
+  predicates: readonly ReadPredicate[]
+  focus: ReadonlySet<string> | null
+}
+
+function readFilter(
+  spec: Pick<TubeMapSpec, 'reads'>,
+  host: Pick<PlacementHost, 'focusReadNames'>,
+): ReadFilter {
+  return {
+    predicates: spec.reads?.filter ?? [],
+    focus: host.focusReadNames ? new Set(host.focusReadNames) : null,
+  }
+}
+
 function selectReads(
   topology: TubeMapTopology,
-  { mappingQualityCutoff = 0, focusReadNames = null, facet }: PlacementOptions,
+  { predicates, focus }: ReadFilter,
+  panel: Facet | undefined,
 ): readonly TopologyTrack[] {
-  const focus = focusReadNames ? new Set(focusReadNames) : null
   return topology.reads.filter(
     read =>
-      (read.mapping_quality ?? 0) >= mappingQualityCutoff &&
+      predicates.every(p => (read[p.field] ?? 0) >= p.gte) &&
       (focus === null || (read.name !== undefined && focus.has(read.name))) &&
-      (facet === undefined || facetHoldsRead(facet, read)),
+      (panel === undefined || facetHoldsRead(panel, read)),
   )
 }
 
 // Whether a panel of `facet` draws this read when the read filters keep it
 export function facetHoldsRead(
   facet: Facet,
-  read: Pick<TopologyTrack, ReadFacetBy>,
+  read: Pick<TopologyTrack, ReadFacetField>,
 ): boolean {
-  return facet.by === 'haplotype_sample'
+  return facet.field === 'sample'
     ? 'reads' in facet
-    : (read[facet.by] ?? null) === facet.key
+    : (read[facet.field] ?? null) === facet.key
 }
 
 // What every haplotype panel keeps: track 0, which the topology straightened,
@@ -493,7 +616,7 @@ function selectTracks(
   topology: TubeMapTopology,
   facet: Facet | undefined,
 ): readonly TopologyTrack[] {
-  if (facet?.by !== 'haplotype_sample') {
+  if (facet?.field !== 'sample') {
     return topology.tracks
   }
   const kept = references(topology)
@@ -544,19 +667,20 @@ function sortedGroups<T>(
   )
 }
 
-// Split the reads `options` keep by their `by` field: one subset per value,
-// in sort order with the reads lacking one last, and none left empty. Every
-// subset keeps every haplotype.
+// Split the reads `spec` and `host` keep by their `field`: one subset per
+// value, in sort order with the reads lacking one last, and none left empty.
+// Every subset keeps every haplotype.
 export function facetReads(
   topology: TubeMapTopology,
-  by: ReadFacetBy,
-  options: PlacementOptions = {},
+  field: ReadFacetField,
+  spec: Pick<TubeMapSpec, 'reads'> = {},
+  host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<ReadFacet>[] {
   return sortedGroups(
-    selectReads(topology, { ...options, facet: undefined }),
-    read => read[by] ?? null,
+    selectReads(topology, readFilter(spec, host), undefined),
+    read => read[field] ?? null,
   ).map(([key, reads]) => ({
-    facet: { by, key },
+    facet: { field, key },
     tracks: topology.tracks,
     reads,
   }))
@@ -565,12 +689,13 @@ export function facetReads(
 // Split the haplotypes beside the reference by the sample in their PanSN
 // names: one subset per sample, in sort order, then one for the haplotypes
 // with no PanSN name, each holding the reference too and no reads. The reads
-// `options` keep, when any, go in a last subset with the reference alone. No
-// haplotype beside the reference leaves nothing to split.
-export function facetHaplotypes(
+// `spec` and `host` keep, when any, go in a last subset with the reference
+// alone. No haplotype beside the reference leaves nothing to split.
+export function facetSamples(
   topology: TubeMapTopology,
-  options: PlacementOptions = {},
-): FacetSubset<HaplotypeFacet>[] {
+  spec: Pick<TubeMapSpec, 'reads'> = {},
+  host: Pick<PlacementHost, 'focusReadNames'> = {},
+): FacetSubset<SampleFacet>[] {
   const kept = references(topology)
   const samples = sortedGroups(
     topology.tracks.filter(track => !kept.has(track)),
@@ -580,11 +705,11 @@ export function facetHaplotypes(
     return []
   }
   const ofSample = samples.map(([key]) => {
-    const facet: HaplotypeFacet = { by: 'haplotype_sample', key }
+    const facet: SampleFacet = { field: 'sample', key }
     return { facet, tracks: selectTracks(topology, facet), reads: [] }
   })
-  const facet: HaplotypeFacet = { by: 'haplotype_sample', reads: true }
-  const reads = selectReads(topology, { ...options, facet })
+  const facet: SampleFacet = { field: 'sample', reads: true }
+  const reads = selectReads(topology, readFilter(spec, host), facet)
   return reads.length === 0
     ? ofSample
     : [...ofSample, { facet, tracks: selectTracks(topology, facet), reads }]
@@ -617,22 +742,23 @@ export const FACET_GAP = 40
 // the first where an unfaceted placement would draw. Every panel takes the
 // topology's x, so the panels line up in x. Band ids run on from one panel to
 // the next where panels band different tracks: the reads under a read facet,
-// the haplotypes under a haplotype facet, whose bands then take their share
-// of the panel's haplotypes. Without `facetBy`, or with nothing to split, this
-// is one panel of placeTubeMap's layout.
+// the haplotypes under a sample facet, whose bands then take their share of
+// the panel's haplotypes. Without `facet`, or with nothing to split, this is
+// one panel of placeTubeMap's layout.
 export function placeFacets(
   topology: TubeMapTopology,
-  options: FacetOptions = {},
+  spec: Pick<TubeMapSpec, 'reads' | 'facet'> = {},
+  host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetedLayout {
-  const { facetBy, ...placement } = options
+  const field = spec.facet?.field
   const subsets =
-    facetBy === undefined || facetBy === null
+    field === undefined
       ? []
-      : facetBy === 'haplotype_sample'
-        ? facetHaplotypes(topology, placement)
-        : facetReads(topology, facetBy, placement)
+      : field === 'sample'
+        ? facetSamples(topology, spec, host)
+        : facetReads(topology, field, spec, host)
   if (subsets.length === 0) {
-    const layout = placeTubeMap(topology, placement)
+    const layout = placeTubeMap(topology, spec, host)
     return {
       panels: [
         {
@@ -645,8 +771,7 @@ export function placeFacets(
       bounds: layout.bounds,
     }
   }
-  const banded: LayerData =
-    facetBy === 'haplotype_sample' ? 'haplotypes' : 'reads'
+  const banded: Part = field === 'sample' ? 'tubes' : 'reads'
   let nextBandId: number | undefined
   let bottom = 0
   const panels = subsets.map(({ facet, tracks, reads }, i) => {
@@ -656,7 +781,7 @@ export function placeFacets(
       reads,
       nextBandId === undefined ? undefined : { [banded]: nextBandId },
     )
-    for (const id of layout.coarsenedEdgeMeta.keys()) {
+    for (const id of layout.bandMeta.keys()) {
       if (nextBandId === undefined || id >= nextBandId) {
         nextBandId = id + 1
       }
@@ -683,12 +808,12 @@ export function placeFacets(
   }
 }
 
-// The first id each layer's bands take
-type BandIdBase = Partial<Record<LayerData, number>>
+// The first id each part's bands take
+type BandIdBase = Partial<Record<Part, number>>
 
 // Place copies of the topology's nodes and the given tracks and reads,
 // measuring x from them or taking the topology's. Haplotype bands take ids
-// from COARSENED_ID_BASE and read bands straight after, unless `bandIdBase`
+// from BAND_ID_BASE and read bands straight after, unless `bandIdBase`
 // says otherwise.
 function place(
   topology: TubeMapTopology,
@@ -697,7 +822,7 @@ function place(
   x: 'measure' | 'topology',
   bandIdBase: BandIdBase = {},
 ): TubeMapLayout {
-  const state = emptyState(topology.options)
+  const state = emptyState(configFrom(topology.spec, topology.host))
   topology.nodes.forEach((node, i) => {
     state.nodes[i] = { ...node } as LayoutNode
   })
@@ -710,10 +835,10 @@ function place(
   // Banded haplotypes leave the reference its lane and join the reads'
   // overlay, above the reads, before calculateTrackWidth and
   // generateLaneAssignment see the tracks.
-  const { layers, ignoreStrand } = state.config
-  const haplotypeBandIdBase = bandIdBase.haplotypes ?? COARSENED_ID_BASE
+  const { stats, unstrand } = state.config
+  const haplotypeBandIdBase = bandIdBase.tubes ?? BAND_ID_BASE
   const haplotypeBands =
-    statOf(layers, 'haplotypes') === 'coarsen'
+    stats.tubes === 'band'
       ? bandHaplotypes(state, haplotypeBandIdBase)
       : undefined
   if (haplotypeBands !== undefined) {
@@ -729,8 +854,8 @@ function place(
   // like any read, and node heights grow with the edge count rather than the
   // read or haplotype count.
   const readBands =
-    statOf(layers, 'reads') === 'coarsen' && state.reads.length > 0
-      ? buildCoarsenedSyntheticBands(
+    stats.reads === 'band' && state.reads.length > 0
+      ? buildBands(
           state,
           state.reads,
           'read',
@@ -741,18 +866,18 @@ function place(
   if (readBands !== undefined) {
     state.reads = readBands.bands
   }
-  const coarsened: Coarsenings = {}
-  for (const [data, unit, banding] of [
-    ['haplotypes', 'haplotype', haplotypeBands],
+  const banded: Bandings = {}
+  for (const [part, unit, banding] of [
+    ['tubes', 'haplotype', haplotypeBands],
     ['reads', 'read', readBands],
   ] as const) {
     if (banding !== undefined) {
       reverseReversedReads(state, banding.bands)
       generateTrackIndexSequences(state, banding.bands)
-      coarsened[data] = {
+      banded[part] = {
         unit,
         total: banding.total,
-        reverse: !ignoreStrand && banding.bands.some(b => b.is_reverse),
+        reverse: !unstrand && banding.bands.some(b => b.is_reverse),
       }
     }
   }
@@ -777,8 +902,8 @@ function place(
     bounds: getImageDimensions(state),
     maxOrder: state.maxOrder,
     trackForRuler: state.trackForRuler,
-    coarsenedEdgeMeta: state.coarsenedEdgeMeta,
-    coarsened,
+    bandMeta: state.bandMeta,
+    banded,
   }
 }
 
@@ -889,7 +1014,7 @@ function assignReadsToNodes(state: LayoutState): void {
     node.internalReads = []
   })
   state.reads.forEach((read: MaybeUnset<Track, 'width'>, idx) => {
-    // coarsened bands arrive sized by their crossing count
+    // bands arrive sized by their crossing count
     if (read.width === undefined || read.width === 0) {
       read.width = READ_WIDTH
     }
@@ -1086,7 +1211,7 @@ function placeReadSet(
     read.path[readElement[1]]!.y = currentY
     occupiedFrom.set(currentY, firstNodeOffset)
     // a read that starts the base after an incoming one ends shares its lane,
-    // which lets coarsened bands through a 1 bp node share one
+    // which lets bands through a 1 bp node share one
     const occUntil = occupiedUntil.get(currentY)
     if (occUntil === undefined || occUntil + 1 <= firstNodeOffset) {
       currentY += read.width
@@ -2336,18 +2461,21 @@ function compareNodesByOrder(
 
 function calculateTrackWidth(state: LayoutState): void {
   const NARROW_WIDTH = 4
-  const WIDE_WIDTH = state.config.trackWidth
+  const sizing = state.config.tubeWidth
 
-  if (state.config.freqWidth === 'linear') {
+  if (sizing.by !== 'log') {
     for (const track of state.tracks) {
       track.width =
         track.type === 'read'
           ? NARROW_WIDTH
-          : Math.max(1, Math.round(track.freq ?? 1)) * WIDE_WIDTH
+          : sizing.by === 'value'
+            ? sizing.px
+            : Math.max(1, Math.round(track.freq ?? 1)) * sizing.pxPerHaplotype
     }
     return
   }
 
+  const WIDE_WIDTH = sizing.invalid
   for (const track of state.tracks) {
     track.width =
       track.freq !== undefined
@@ -2523,8 +2651,8 @@ function generateSVGShapesFromPath(state: LayoutState): void {
 // Synthetic-track ids live above this base so they don't collide with real
 // track ids and so click/hover handlers can show count info instead of the
 // per-read info dialog.
-const COARSENED_ID_BASE = 1_000_000_000
-export const isCoarsenedId = (id: number) => id >= COARSENED_ID_BASE
+const BAND_ID_BASE = 1_000_000_000
+export const isBandId = (id: number) => id >= BAND_ID_BASE
 
 // Build one synthetic read per (srcSigned → dstSigned) edge in `source`
 // (real reads, or the alt haplotype tracks). The synthetic reads replace the
@@ -2538,10 +2666,10 @@ export const isCoarsenedId = (id: number) => id >= COARSENED_ID_BASE
 // The synthetic track's `sequence` is just the two signed node names. After
 // generateTrackIndexSequences runs, indexSequence is set and the rest of the
 // layout follows.
-function buildCoarsenedSyntheticBands(
+function buildBands(
   state: LayoutState,
   source: Track[],
-  unit: CoarsenedUnit,
+  unit: BandUnit,
   firstId: number,
 ): { bands: Track[]; total: number } {
   // Aggregate by signed-edge key. Preserve orientation so e.g. (+A→+B) and
@@ -2552,7 +2680,7 @@ function buildCoarsenedSyntheticBands(
     sName: string
     dName: string
     // distinct walks, so a walk that loops back over an edge, or crosses it
-    // both ways under ignoreStrand, counts once
+    // both ways unstranded, counts once
     count: number
     // every crossing, loops included, which is what sizes the band
     crossings: number
@@ -2565,10 +2693,10 @@ function buildCoarsenedSyntheticBands(
   const span = state.nodes.length
   const edgeKey = (s: number, d: number): number =>
     (s + span) * (2 * span + 1) + d + span
-  // When ignoring strand, (+A→+B) and (-B→-A) refer to the same underlying
+  // Unstranded, (+A→+B) and (-B→-A) refer to the same underlying
   // graph connection, so both collapse into the smaller of their two keys;
   // whichever orientation is seen first determines the visual band direction.
-  const ignoreStrand = state.config.ignoreStrand
+  const unstrand = state.config.unstrand
   for (const [sourceIndex, item] of source.entries()) {
     // a deduplicated walk stands for `freq` identical haplotypes
     const weight = Math.max(item.freq ?? 1, 1)
@@ -2582,7 +2710,7 @@ function buildCoarsenedSyntheticBands(
       const dSigned = seq[i + 1]!
       const srcNode = state.nodes[Math.abs(sSigned)]!
       const dstNode = state.nodes[Math.abs(dSigned)]!
-      const key = ignoreStrand
+      const key = unstrand
         ? Math.min(edgeKey(sSigned, dSigned), edgeKey(-dSigned, -sSigned))
         : edgeKey(sSigned, dSigned)
       const existing = edges.get(key)
@@ -2641,7 +2769,7 @@ function buildCoarsenedSyntheticBands(
         ? ''
         : `, ${edge.crossings.toLocaleString()} crossings`
     const label = `${edge.count.toLocaleString()} ${unit}${edge.count === 1 ? '' : 's'}${shareText}${crossingsText}: Node ${edge.sName} → Node ${edge.dName}`
-    state.coarsenedEdgeMeta.set(id, { count: edge.count, label })
+    state.bandMeta.set(id, { count: edge.count, label })
     // Place each synthetic band so it touches *only* its endpoint nodes' edges:
     //   • firstNodeOffset = src.sequenceLength → curve exits at src's right
     //     pixel edge, no rectangle drawn inside src.
@@ -2717,7 +2845,7 @@ function bandHaplotypes(
   if (altHaplotypes.length === 0) {
     return undefined
   }
-  const { bands, total } = buildCoarsenedSyntheticBands(
+  const { bands, total } = buildBands(
     state,
     altHaplotypes,
     'haplotype',
@@ -2860,7 +2988,7 @@ function generateTurnaround(
 }
 
 // The x extent of a node's bases: pixelWidth, plus about half a character
-// each side under nodeWidthOption 'normal'
+// each side when nodes are a base per character
 export function nodePixelCoordinatesInX(node: Node): [number, number] {
   const nodeLeftX = node.x - 4
   const nodeRightX = node.x + node.pixelWidth + 4
@@ -2869,15 +2997,16 @@ export function nodePixelCoordinatesInX(node: Node): [number, number] {
 
 // calculate node widths depending on sequence lengths and chosen calculation method
 function generateNodeWidth(state: LayoutState): void {
-  switch (state.config.nodeWidthOption) {
-    case 'compressed':
+  const sizing = state.config.nodeWidth
+  switch (sizing.by) {
+    case 'log':
       state.nodes.forEach(node => {
         node.width = 1 + Math.log2(Math.max(node.sequenceLength, 1))
         node.pixelWidth = Math.round((node.width - 1) * DEFAULT_CHAR_WIDTH)
       })
       break
-    case 'small': {
-      const basesPerCharacter = state.config.basesPerPixel * DEFAULT_CHAR_WIDTH
+    case 'linear': {
+      const basesPerCharacter = sizing.basesPerPixel * DEFAULT_CHAR_WIDTH
       state.nodes.forEach(node => {
         node.width = node.sequenceLength / basesPerCharacter
         node.pixelWidth = Math.max(
@@ -2887,19 +3016,19 @@ function generateNodeWidth(state: LayoutState): void {
       })
       break
     }
-    case 'fixed':
+    case 'value':
       state.nodes.forEach(node => {
-        node.width = 10
-        node.pixelWidth = Math.round(node.width * DEFAULT_CHAR_WIDTH)
+        node.width = sizing.px / DEFAULT_CHAR_WIDTH
+        node.pixelWidth = Math.round(sizing.px)
       })
       break
-    case 'normal': {
+    case 'character': {
       // The label draws a base per character from x - 4, in a monospace font
       // whose character width the caller measures. pixelWidth runs from the
       // first character to the last, so the outline, 9 px wider each side,
       // holds the whole label, and nodePixelCoordinatesInX's half character
       // each side puts base i under letter i.
-      const charWidth = state.config.charWidth
+      const charWidth = sizing.charWidth
       state.nodes.forEach(node => {
         node.width = node.sequenceLength
         node.pixelWidth = Math.round(
@@ -2908,12 +3037,10 @@ function generateNodeWidth(state: LayoutState): void {
       })
       break
     }
-    default:
-      throw new Error(`${state.config.nodeWidthOption} not implemented`)
   }
 }
 
-// A node's distinct neighbors on one side, kept only as far as mergeNodes
+// A node's distinct neighbors on one side, kept only as far as the merge
 // needs them: none, exactly one, or several. A neighbor is a signed node index,
 // or TRACK_END where a haplotype starts or stops.
 interface Neighbors {

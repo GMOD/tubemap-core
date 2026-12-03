@@ -87,7 +87,7 @@ export interface InputTrack {
   score?: number
 }
 
-// How many of the banded haplotypes take a coarsened band
+// How many of the banded haplotypes take a band
 export interface HaplotypeShare {
   count: number
   total: number
