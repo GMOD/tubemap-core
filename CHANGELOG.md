@@ -1,3 +1,9 @@
+## [4.0.0](https://github.com/GMOD/tubemap-core/compare/v3.0.0...v4.0.0) (2026-12-03)
+
+### Features
+
+- **BREAKING** Node widths take the graph grammar's scale words, `identity` a base per character and `log` the default ([169326d](https://github.com/GMOD/tubemap-core/commit/169326d20dfba4b08721e03f5a3140466ef63b0e))
+
 ## [3.0.0](https://github.com/GMOD/tubemap-core/compare/v2.2.0...v3.0.0) (2026-12-03)
 
 ### Documentation
