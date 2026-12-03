@@ -1,3 +1,10 @@
+import {
+  code,
+  markdownTable,
+  sourceHeader,
+  writeBlocks,
+} from '@jbrowse/autogen'
+
 // docs/spec.md's tables, from the description tables in src/specKeys.ts
 import {
   EVERY_PART_SPEC,
@@ -10,7 +17,6 @@ import {
   TUBE_WIDTHS,
   type VariantDoc,
 } from '../../src/specKeys.ts'
-import { code, markdownTable, sourceHeader, writeBlocks } from './lib.ts'
 
 const PAGE = 'docs/spec.md'
 

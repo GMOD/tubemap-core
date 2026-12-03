@@ -232,7 +232,8 @@ pnpm test:pack
 ```
 
 - `pnpm autogen` rewrites the generated tables in `docs/spec.md` from
-  `src/specKeys.ts`; `scripts/autogen/lib.ts` is its repo-independent half
+  `src/specKeys.ts`; the runner and markdown helpers come from
+  `@jbrowse/autogen`
 
 - `test/layout.golden.test.ts` pins every shape and node position for the
   sequenceTubeMap demo examples and a few bundled graphs, under each option that
