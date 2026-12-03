@@ -5,5 +5,11 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "vitest.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "scripts/autogen.ts",
+    "scripts/autogen",
+    "vitest.config.ts"
+  ]
 }

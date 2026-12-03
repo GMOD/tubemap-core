@@ -177,7 +177,7 @@ const { panels, bounds } = placeFacets(topology, {
 Options are a grammar of graphics, spelled as bandage-core's
 [graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md)
 spells them, so GraphGenomeViewer, BandageJS, haplotubemap and ggtubemap share
-one set of words. Every part is optional; an unset part draws as below.
+one set of words. Every part is optional; an unset part draws as its default.
 
 ```ts
 const spec: TubeMapSpec = {
@@ -198,37 +198,20 @@ const spec: TubeMapSpec = {
 }
 ```
 
-- `transform`, the steps over the graph before layout, none by default:
-  - `merge` joins each chain of nodes with no branch between
-  - `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band
-    together
-  - A fold of short variants is graph-fold's, which a host runs on the graph
-    before it reaches this layout, so it is no step here
-- `nodes.encoding.width`, ggplot2's `width`, a node's length along the map:
-  - `{}` or `{ scale: { type: 'log' } }` (default): log2 of the length, in
-    characters, as bandage-core's grammar draws a tube map
-  - `{ scale: { type: 'identity' } }`: a base per character, at the host's
-    `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap
-    draws
-  - `{ scale: { domain: [0, 100], range: [0, 1] } }`: linear, 100 bases to the
-    px, less a character, and never below 0
-  - `{ value: 84 }`: every node 84 px
-- `tubes`, the haplotypes:
-  - `stat: 'band'` bands every haplotype but the reference, one band per edge,
-    and leaves the reference its own lane
-  - `encoding.strokeWidth`: `{ value: 6 }` draws every tube 6 px; by
-    `frequency`, a `log` scale (default) draws sequenceTubeMap's (ln f + 1) × 4
-    px and `invalid` px (15) for a tube with no frequency, or for every tube
-    when no frequency is above 1, vg's placeholders, and a `linear` scale draws
-    `domain: [0, 1]` haplotypes to `range: [0, 15]` px, so widths compare as
-    counts
-- `reads`:
-  - `show` (true)
-  - `stat: 'band'` bands the reads, one band per edge; they stack under the
-    haplotypes either way
-  - `filter`: the predicates a read must meet, such as
-    `{ field: 'mapping_quality', gte: 20 }`
+- `transform`: `merge` joins chains of nodes with no branch between, and
+  `unstrand` drops strand from every band
+- `nodes.encoding.width`: a node's length along the map, by a `log` scale (the
+  default), an `identity` scale (a base per character), a linear scale or a
+  `value`
+- `tubes`: `stat: 'band'` bands the haplotypes, and `encoding.strokeWidth` sets
+  a tube's width, a `value` or by `frequency`
+- `reads`: `show`, `stat` and a `filter` of predicates
 - `facet.field`: one panel per value, as above
+
+[docs/spec.md](docs/spec.md) is the schema reference: every key of the spec, the
+host options and the input nodes and tracks, with what each takes, its default
+and what it does. `pnpm autogen` generates its tables from `src/specKeys.ts`,
+which the package exports, so a host can show the same descriptions.
 
 What a host measures or its user picks for the moment sits beside the spec:
 `layoutTopology(nodes, tracks, reads, spec, { charWidth })`, the label font's
@@ -242,10 +225,14 @@ pnpm install
 pnpm lint
 pnpm format:check
 pnpm typecheck
+pnpm autogen --check
 pnpm build
 pnpm test --run
 pnpm test:pack
 ```
+
+- `pnpm autogen` rewrites the generated tables in `docs/spec.md` from
+  `src/specKeys.ts`; `scripts/autogen/lib.ts` is its repo-independent half
 
 - `test/layout.golden.test.ts` pins every shape and node position for the
   sequenceTubeMap demo examples and a few bundled graphs, under each option that

@@ -250,7 +250,7 @@ export interface TubeMapTopology {
 
 // sequenceTubeMap's character width. Nodes by a log or linear scale or a
 // value always measure their outline padding by it and ignore `charWidth`.
-const DEFAULT_CHAR_WIDTH = 8.401
+export const DEFAULT_CHAR_WIDTH = 8.401
 
 type NodeSizing =
   | { by: 'character'; charWidth: number }
@@ -272,7 +272,7 @@ interface LayoutConfig {
   tubeWidth: TubeSizing
 }
 
-const TUBE_WIDTH = 15
+export const TUBE_WIDTH = 15
 
 function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
   if ('value' in width) {

@@ -1,0 +1,97 @@
+// docs/spec.md's tables, from the description tables in src/specKeys.ts
+import {
+  EVERY_PART_SPEC,
+  HOST_KEYS,
+  INPUT_NODE_KEYS,
+  INPUT_TRACK_KEYS,
+  type KeyDoc,
+  NODE_WIDTHS,
+  SPEC_PARTS,
+  TUBE_WIDTHS,
+  type VariantDoc,
+} from '../../src/specKeys.ts'
+import { code, markdownTable, sourceHeader, writeBlocks } from './lib.ts'
+
+const PAGE = 'docs/spec.md'
+
+const GENERATOR = 'scripts/autogen/spec.ts'
+
+const header = (what: string) =>
+  sourceHeader({ what, path: 'src/specKeys.ts', url: '../src/specKeys.ts' })
+
+const keyTable = (prefix: string, keys: Record<string, KeyDoc>) =>
+  markdownTable(
+    ['Key', 'Takes', 'Default', 'What it does'],
+    Object.entries(keys).map(([key, doc]) => [
+      code(prefix === '' ? key : `${prefix}.${key}`),
+      doc.takes,
+      doc.default,
+      doc.description,
+    ]),
+  )
+
+const variantTable = (variants: readonly VariantDoc<unknown>[]) =>
+  markdownTable(
+    ['Value', 'Draws'],
+    variants.map(({ spec, description }) => [code(spec), description]),
+  )
+
+// One line a top-level key
+const json = (value: object) =>
+  [
+    '```json',
+    '{',
+    Object.entries(value)
+      .map(
+        ([key, entry]) => `  ${JSON.stringify(key)}: ${JSON.stringify(entry)}`,
+      )
+      .join(',\n'),
+    '}',
+    '```',
+  ].join('\n')
+
+function spec() {
+  return [
+    header("the spec's description tables"),
+    'A spec stating every part:',
+    json(EVERY_PART_SPEC),
+    ...Object.entries(SPEC_PARTS).flatMap(([part, { description, keys }]) => [
+      `### ${code(part)}`,
+      description,
+      keyTable(part === 'transform' ? 'transform[]' : part, keys),
+    ]),
+    '### Node widths',
+    '`nodes.encoding.width` takes one of these; each may also state `field: "length"`, the only field.',
+    variantTable(NODE_WIDTHS),
+    '### Tube widths',
+    '`tubes.encoding.strokeWidth` takes one of these.',
+    variantTable(TUBE_WIDTHS),
+  ].join('\n\n')
+}
+
+function host() {
+  return [
+    header("the host options' description table"),
+    keyTable('', HOST_KEYS),
+  ].join('\n\n')
+}
+
+function inputs() {
+  return [
+    header("the inputs' description tables"),
+    '### `InputNode`',
+    keyTable('', INPUT_NODE_KEYS),
+    '### `InputTrack`',
+    'A haplotype or a read; the read fields are those vg extracts.',
+    keyTable('', INPUT_TRACK_KEYS),
+  ].join('\n\n')
+}
+
+writeBlocks(
+  [
+    { file: PAGE, name: 'spec', content: spec() },
+    { file: PAGE, name: 'host', content: host() },
+    { file: PAGE, name: 'inputs', content: inputs() },
+  ],
+  GENERATOR,
+)

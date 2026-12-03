@@ -35,7 +35,8 @@
     "build:es5": "tsc --module commonjs --moduleResolution bundler --outDir dist",
     "postbuild:es5": "echo '{\"type\": \"commonjs\"}' > dist/package.json",
     "test:pack": "./scripts/test-pack.sh",
-    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test --run && pnpm build && pnpm test:pack",
+    "autogen": "node --experimental-strip-types scripts/autogen.ts",
+    "preversion": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm autogen --check && pnpm test --run && pnpm build && pnpm test:pack",
     "version": "git-cliff --tag v$npm_package_version --unreleased --prepend CHANGELOG.md && git add CHANGELOG.md",
     "postversion": "git push --follow-tags"
   },

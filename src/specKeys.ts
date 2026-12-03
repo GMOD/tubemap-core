@@ -1,0 +1,323 @@
+// What each key of the spec, the host options and the inputs takes and does,
+// which `pnpm autogen` prints as docs/spec.md. Each table is keyed by its
+// type's keys, so a key added to a type fails typecheck until it has a row,
+// and each example is typed, so one the layout cannot read fails too.
+import {
+  DEFAULT_CHAR_WIDTH,
+  FACET_FIELDS,
+  type NodeWidth,
+  type PlacementHost,
+  type TopologyHost,
+  TUBE_WIDTH,
+  type TubeMapSpec,
+  type TubeWidth,
+} from './layout.ts'
+
+import type { InputNode, InputTrack } from './types.ts'
+
+export interface KeyDoc {
+  takes: string
+  default: string
+  description: string
+}
+
+export interface PartDoc<K extends string> {
+  description: string
+  keys: Record<K, KeyDoc>
+}
+
+export interface VariantDoc<T> {
+  spec: T
+  description: string
+}
+
+type Part<K extends keyof TubeMapSpec> = NonNullable<TubeMapSpec[K]>
+
+const words = (values: readonly unknown[]) =>
+  values.map(value => `\`${String(value)}\``).join(', ')
+
+const STATS = '`identity`, `band`'
+
+export const SPEC_PARTS: {
+  transform: PartDoc<'type'>
+  nodes: PartDoc<`encoding.${keyof NonNullable<Part<'nodes'>['encoding']>}`>
+  tubes: PartDoc<
+    | Exclude<keyof Part<'tubes'>, 'encoding'>
+    | `encoding.${keyof NonNullable<Part<'tubes'>['encoding']>}`
+  >
+  reads: PartDoc<keyof Part<'reads'>>
+  facet: PartDoc<keyof Part<'facet'>>
+} = {
+  transform: {
+    description:
+      "The steps run over the graph before layout, in order; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.",
+    keys: {
+      type: {
+        takes: '`merge`, `unstrand`',
+        default: 'required',
+        description:
+          '`merge` joins each chain of nodes with no branch between; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together',
+      },
+    },
+  },
+  nodes: {
+    description: 'The nodes, which `layoutTopology` sizes and places.',
+    keys: {
+      'encoding.width': {
+        takes: 'a node width, below',
+        default: '`{ "scale": { "type": "log" } }`',
+        description: "ggplot2's `width`, a node's length along the map",
+      },
+    },
+  },
+  tubes: {
+    description:
+      'The haplotypes. Banded haplotypes leave the reference its own lane.',
+    keys: {
+      stat: {
+        takes: STATS,
+        default: '`identity`',
+        description:
+          'One tube per haplotype, or every haplotype but the reference as bands, one per edge',
+      },
+      'encoding.strokeWidth': {
+        takes: 'a tube width, below',
+        default: '`{ "field": "frequency" }`',
+        description: "A haplotype tube's width",
+      },
+    },
+  },
+  reads: {
+    description:
+      'The reads, which stack under the haplotypes. `layoutTopology` reads `show` and `stat`, and placement reads `filter`.',
+    keys: {
+      show: {
+        takes: '`true`, `false`',
+        default: '`true`',
+        description: 'Lay out the reads',
+      },
+      stat: {
+        takes: STATS,
+        default: '`identity`',
+        description:
+          'One tube per read, or one band per edge as thick as the reads taking it',
+      },
+      filter: {
+        takes: 'a list of `{ "field": "mapping_quality", "gte": n }`',
+        default: 'none',
+        description:
+          'The predicates a read must meet to be placed; a node that only filtered-out reads visit keeps its place',
+      },
+    },
+  },
+  facet: {
+    description:
+      "One panel per value of a field, stacked by `placeFacets`, each at the topology's x.",
+    keys: {
+      field: {
+        takes: words(FACET_FIELDS),
+        default: 'one panel',
+        description:
+          '`read_group` or `sample_name` splits the reads and repeats every haplotype in each panel; `sample` splits the haplotypes by the sample in their PanSN names, keeps the reference in every panel, and places the reads in a last panel',
+      },
+    },
+  },
+}
+
+export const NODE_WIDTHS: readonly VariantDoc<NodeWidth>[] = [
+  {
+    spec: { scale: { type: 'log' } },
+    description:
+      "The default, also `{}`: log2 of the length, in characters, as bandage-core's grammar draws a tube map",
+  },
+  {
+    spec: { scale: { type: 'identity' } },
+    description:
+      "A base per character, at the host's `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap draws",
+  },
+  {
+    spec: { scale: { domain: [0, 100], range: [0, 1] } },
+    description:
+      'Linear: 100 bases to the px, less a character, and never below 0',
+  },
+  { spec: { value: 84 }, description: 'Every node 84 px' },
+]
+
+export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
+  {
+    spec: { field: 'frequency' },
+    description: `The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no frequency, or for every tube when no frequency is above 1, vg's placeholders`,
+  },
+  {
+    spec: { field: 'frequency', scale: { type: 'log', invalid: 10 } },
+    description: 'The log scale, with 10 px for a tube with no frequency',
+  },
+  {
+    spec: {
+      field: 'frequency',
+      scale: { type: 'linear', domain: [0, 1], range: [0, TUBE_WIDTH] },
+    },
+    description: `Linear: \`domain[1]\` haplotypes to \`range[1]\` px, unset ${TUBE_WIDTH} px a haplotype, so widths compare as counts`,
+  },
+  { spec: { value: 6 }, description: 'Every tube 6 px, frequencies unread' },
+]
+
+export const HOST_KEYS: Record<
+  keyof TopologyHost | keyof PlacementHost,
+  KeyDoc
+> = {
+  charWidth: {
+    takes: 'px',
+    default: `\`${DEFAULT_CHAR_WIDTH}\``,
+    description:
+      "The label font's character width, which sizes nodes under an identity width; `layoutTopology` and `layoutTubeMap` take it",
+  },
+  focusReadNames: {
+    takes: 'a list of read names, or `null`',
+    default: 'every read',
+    description:
+      'The reads to place alone, as a user picks them; `placeTubeMap`, `placeFacets` and `layoutTubeMap` take it',
+  },
+  panel: {
+    takes:
+      'a panel\'s `facet`, `{ field, key }` or `{ field: "sample", reads: true }`',
+    default: 'every track',
+    description: 'The one panel `placeTubeMap` places',
+  },
+}
+
+export const INPUT_NODE_KEYS: Record<keyof InputNode, KeyDoc> = {
+  name: {
+    takes: 'text',
+    default: 'required',
+    description: "The node's name, which tracks step on",
+  },
+  seq: {
+    takes: 'bases',
+    default: 'none',
+    description: "The node's sequence, drawn as its label",
+  },
+  sequenceLength: {
+    takes: 'bases',
+    default: 'the length of `seq`',
+    description: "The node's length, for a node with no `seq`",
+  },
+}
+
+export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
+  id: {
+    takes: 'a whole number',
+    default: 'required',
+    description: "The track's id, which its shapes carry",
+  },
+  name: { takes: 'text', default: 'none', description: "The track's name" },
+  sequence: {
+    takes: 'a list of node names',
+    default: 'required',
+    description: 'The nodes it steps on, in order; `-name` is a reverse visit',
+  },
+  type: {
+    takes: '`haplotype`, `read`',
+    default: '`haplotype`',
+    description: 'Whether it is a haplotype or a read',
+  },
+  freq: {
+    takes: 'a number',
+    default: 'none',
+    description:
+      'How many haplotypes share the walk, which a frequency tube width and a band count',
+  },
+  hidden: {
+    takes: '`true`, `false`',
+    default: '`false`',
+    description: 'Leave the haplotype out of the layout',
+  },
+  sourceTrackID: {
+    takes: 'a whole number',
+    default: 'required',
+    description:
+      "The file it came from; reads stack by it, and the first haplotype's, track 0's, is the reference",
+  },
+  indexOfFirstBase: {
+    takes: 'a whole number',
+    default: 'none',
+    description:
+      "The coordinate of its first base, which makes it the ruler's track",
+  },
+  isCompletelyReverse: {
+    takes: '`true`, `false`',
+    default: 'none',
+    description: 'Carried through for the host; the layout does not read it',
+  },
+  sequenceNew: {
+    takes: 'a list of `{ nodeName, mismatches }`',
+    default: 'none',
+    description:
+      "A read's mismatches on each node, which `readMismatches` places",
+  },
+  firstNodeOffset: {
+    takes: 'bases',
+    default: '`0`',
+    description: 'Where a read starts in its first node',
+  },
+  finalNodeCoverLength: {
+    takes: 'bases',
+    default: '`0`',
+    description: 'How far a read covers its last node',
+  },
+  mapping_quality: {
+    takes: 'a number',
+    default: 'none',
+    description: "A read's mapping quality, which `reads.filter` tests",
+  },
+  is_secondary: {
+    takes: '`true`, `false`',
+    default: '`false`',
+    description: 'A secondary alignment, which the layout leaves out',
+  },
+  is_reverse: {
+    takes: '`true`, `false`',
+    default: '`false`',
+    description: 'A read on the reverse strand, which `readColor` colors blue',
+  },
+  sample_name: {
+    takes: 'text or `null`',
+    default: 'none',
+    description: "A read's sample, a `facet.field`",
+  },
+  read_group: {
+    takes: 'text or `null`',
+    default: 'none',
+    description: "A read's read group, a `facet.field`",
+  },
+  cigar_string: {
+    takes: 'text',
+    default: 'none',
+    description: 'Carried through for the host; the layout does not read it',
+  },
+  score: {
+    takes: 'a number',
+    default: 'none',
+    description: 'Carried through for the host; the layout does not read it',
+  },
+}
+
+// A spec stating every part, the page's example
+export const EVERY_PART_SPEC: Required<{
+  [K in keyof TubeMapSpec]: NonNullable<TubeMapSpec[K]>
+}> = {
+  transform: [{ type: 'merge' }, { type: 'unstrand' }],
+  nodes: { encoding: { width: { scale: { type: 'log' } } } },
+  tubes: {
+    stat: 'band',
+    encoding: {
+      strokeWidth: { field: 'frequency', scale: { type: 'linear' } },
+    },
+  },
+  reads: {
+    show: true,
+    stat: 'identity',
+    filter: [{ field: 'mapping_quality', gte: 20 }],
+  },
+  facet: { field: 'sample' },
+}
