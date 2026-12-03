@@ -205,9 +205,11 @@ const spec: TubeMapSpec = {
   - A fold of short variants is graph-fold's, which a host runs on the graph
     before it reaches this layout, so it is no step here
 - `nodes.encoding.width`, ggplot2's `width`, a node's length along the map:
-  - `{}` (default): a base per character, at the host's `charWidth`, so a
-    label's letters sit over their bases
-  - `{ scale: { type: 'log' } }`: log2 of the length, in characters
+  - `{}` or `{ scale: { type: 'log' } }` (default): log2 of the length, in
+    characters, as bandage-core's grammar draws a tube map
+  - `{ scale: { type: 'identity' } }`: a base per character, at the host's
+    `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap
+    draws
   - `{ scale: { domain: [0, 100], range: [0, 1] } }`: linear, 100 bases to the
     px, less a character, and never below 0
   - `{ value: 84 }`: every node 84 px

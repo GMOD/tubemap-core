@@ -241,7 +241,7 @@ describe('layoutTubeMap', () => {
       { id: 1, sequence: ['a', 'b', '1', '-3', '4'], sourceTrackID: 0 },
     ]
     for (const width of [
-      {},
+      { scale: { type: 'identity' } },
       { scale: { type: 'log' } },
       { scale: { domain: [0, 100], range: [0, 1] } },
       { value: 84 },
@@ -387,7 +387,7 @@ describe('layoutTubeMap', () => {
       ),
     ) as { nodes: InputNode[]; tracks: InputTrack[] }
     for (const width of [
-      {},
+      { scale: { type: 'identity' } },
       { scale: { type: 'log' } },
     ] satisfies NodeWidth[]) {
       const layout = layoutTubeMap(nodes, tracks, [], {
@@ -655,7 +655,7 @@ describe('layoutTubeMap', () => {
           finalNodeCoverLength: 1,
         },
       ],
-      {},
+      { nodes: { encoding: { width: { scale: { type: 'identity' } } } } },
       { charWidth },
     )!
     layout.nodes.forEach(node => {
@@ -1454,6 +1454,18 @@ describe('layoutTubeMap', () => {
         expectFiniteGeometry(layout)
       }
     })
+  })
+
+  it('draws node widths on a log scale unless the spec states another, as the graph grammar does', () => {
+    const widths = (spec: TubeMapSpec) =>
+      layoutTubeMap(nodes, tracks, [], spec)!.nodes.flatMap(n => [n.pixelWidth])
+    const byWidth = (width: NodeWidth) =>
+      widths({ nodes: { encoding: { width } } })
+    expect(widths({})).toEqual(byWidth({ scale: { type: 'log' } }))
+    expect(widths({})).not.toEqual(byWidth({ scale: { type: 'identity' } }))
+    expect(byWidth({ scale: { type: 'identity' } })).toEqual(
+      nodes.map(n => Math.round(8.401 * (n.seq!.length - 1))),
+    )
   })
 
   describe('topologySpec', () => {

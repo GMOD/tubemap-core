@@ -62,14 +62,17 @@ export interface LinearScale {
   range: ZeroAnchored
 }
 
-// ggplot2's `width` aesthetic: a node is a box as long as its sequence. By
-// length unscaled, a base per character at the host's `charWidth`, so a
-// label's letters sit over their bases; by a linear scale, `domain[1]` bases
-// to `range[1]` px, a character narrower; by a log scale, log2 of the length
-// in characters; by a value, that many px for every node.
+// ggplot2's `width` aesthetic: a node is a box as long as its sequence, its
+// scale named as bandage-core's graph grammar names a tube map's. By a log
+// scale, the default, log2 of the length in characters; by an identity scale,
+// Vega-Lite's length as the drawn value, a base per character at the host's
+// `charWidth`, so a label's letters sit over their bases; by a linear scale,
+// `domain[1]` bases to `range[1]` px, a character narrower; by a value, that
+// many px for every node.
 export type NodeWidth =
-  | { field?: 'length'; scale?: { type?: 'linear' } | LinearScale }
-  | { field?: 'length'; scale: { type: 'log' } }
+  | { field?: 'length'; scale?: { type?: 'log' } }
+  | { field?: 'length'; scale: { type: 'identity' } }
+  | { field?: 'length'; scale: LinearScale }
   | { value: number }
 
 // A haplotype tube's width. By a value, every tube that wide, frequencies
@@ -130,7 +133,7 @@ export interface TubeMapSpec {
 }
 
 // What a host measures for the topology, beside the spec: its label font's
-// character width, in px, which sizes nodes by length unscaled
+// character width, in px, which sizes nodes under an identity width
 export interface TopologyHost {
   charWidth?: number | undefined
 }
@@ -245,8 +248,8 @@ export interface TubeMapTopology {
   trackForRuler: string | undefined
 }
 
-// sequenceTubeMap's character width. Nodes by a scale or a value always
-// measure their outline padding by it and ignore `charWidth`.
+// sequenceTubeMap's character width. Nodes by a log or linear scale or a
+// value always measure their outline padding by it and ignore `charWidth`.
 const DEFAULT_CHAR_WIDTH = 8.401
 
 type NodeSizing =
@@ -276,11 +279,11 @@ function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
     return { by: 'value', px: width.value }
   }
   const scale = width.scale
-  return scale?.type === 'log'
-    ? { by: 'log' }
-    : scale !== undefined && 'domain' in scale
-      ? { by: 'linear', basesPerPixel: scale.domain[1] / scale.range[1] }
-      : { by: 'character', charWidth }
+  return scale !== undefined && 'domain' in scale
+    ? { by: 'linear', basesPerPixel: scale.domain[1] / scale.range[1] }
+    : scale?.type === 'identity'
+      ? { by: 'character', charWidth }
+      : { by: 'log' }
 }
 
 function tubeSizing(width: TubeWidth): TubeSizing {
