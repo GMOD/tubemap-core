@@ -1,3 +1,22 @@
+## [3.0.0](https://github.com/GMOD/tubemap-core/compare/v2.2.0...v3.0.0) (2026-12-03)
+
+### Documentation
+
+- A log tube width's invalid also stands for frequencies none of which is above 1, vg's placeholders ([9dece97](https://github.com/GMOD/tubemap-core/commit/9dece972bdad2b7e43353107b2192dd7cac2b0c7))
+
+### Features
+
+- **BREAKING** Options are one spec in bandage-core's graph grammar ([ff84c79](https://github.com/GMOD/tubemap-core/commit/ff84c796ecec08781dcd351f872146651c1686c1))
+
+### Other Changes
+
+- Dev dependencies are at their latest releases past the three-day quarantine: oxlint 1.95.0, oxfmt 0.80.0, oxlint-tsgolint 7.0.2009, tsrs 7.1.0-beta.tsrs5, vitest and @vitest/coverage-v8 5.1.2, and @types/node 26.6.11 ([811387f](https://github.com/GMOD/tubemap-core/commit/811387fb57a04443819def518724cdc9e3ab6c29))
+- The tube map fork's links point at its new name, cmdcolin/haplotubemap ([59c8c9a](https://github.com/GMOD/tubemap-core/commit/59c8c9a0f268b7c96f4f5a4907e06980eb4e471b))
+
+### Tests
+
+- The brca1, hprc-chrM and micb-kir3dl1 fixtures are cut from the viewer's walk files at 100 bp of context ([63a78c3](https://github.com/GMOD/tubemap-core/commit/63a78c3e1dd34c006fa4e5345db35263c1e0a9de))
+
 ## [2.2.0](https://github.com/GMOD/tubemap-core/compare/v2.1.1...v2.2.0) (2026-11-23)
 
 ### Documentation
