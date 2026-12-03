@@ -74,9 +74,11 @@ export type NodeWidth =
 
 // A haplotype tube's width. By a value, every tube that wide, frequencies
 // unread. By `frequency` under a log scale, sequenceTubeMap's (ln f + 1) × 4
-// px, and `invalid` px (15) for a tube with no frequency, or for every tube
-// when none is above 1; under a linear scale, `domain[1]` haplotypes to
-// `range[1]` px (unset, 15 px a haplotype), so widths compare as counts.
+// px, and `invalid` px (15) for a tube with no frequency. Frequencies none of
+// which is above 1 are vg's placeholders, not counts, so they count as none
+// and every tube draws `invalid`, as sequenceTubeMap draws them. Under a
+// linear scale, `domain[1]` haplotypes to `range[1]` px (unset, 15 px a
+// haplotype), so widths compare as counts.
 export type TubeWidth =
   | { value: number }
   | { field: 'frequency'; scale?: { type?: 'log'; invalid?: number } }

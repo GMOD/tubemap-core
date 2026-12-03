@@ -216,9 +216,10 @@ const spec: TubeMapSpec = {
     and leaves the reference its own lane
   - `encoding.strokeWidth`: `{ value: 6 }` draws every tube 6 px; by
     `frequency`, a `log` scale (default) draws sequenceTubeMap's (ln f + 1) × 4
-    px and `invalid` px (15) for a tube with no frequency, and a `linear` scale
-    draws `domain: [0, 1]` haplotypes to `range: [0, 15]` px, so widths compare
-    as counts
+    px and `invalid` px (15) for a tube with no frequency, or for every tube
+    when no frequency is above 1, vg's placeholders, and a `linear` scale draws
+    `domain: [0, 1]` haplotypes to `range: [0, 15]` px, so widths compare as
+    counts
 - `reads`:
   - `show` (true)
   - `stat: 'band'` bands the reads, one band per edge; they stack under the
