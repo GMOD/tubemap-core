@@ -45,7 +45,7 @@
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "git-cliff": "^2.14.2",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "^6.1.4",
