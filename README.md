@@ -94,10 +94,7 @@ releasing.
   and drawing engine
 - [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js) - range-request reader
   for `.gbz.db` databases
-
-Tutorials on [jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/)
-
-- [HPRC part 1: graph alleles and haplotypes](https://jbrowse.org/jb2/docs/tutorials/pangenome_hprc/)
+- [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
 
 ## License
 
