@@ -41,7 +41,7 @@
     "postversion": "git push --follow-tags"
   },
   "devDependencies": {
-    "@jbrowse/autogen": "^1.0.0",
+    "@jbrowse/autogen": "^1.2.1",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "git-cliff": "^2.14.2",

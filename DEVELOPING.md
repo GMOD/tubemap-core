@@ -12,8 +12,7 @@ pnpm test:pack
 ```
 
 - `pnpm autogen` rewrites the generated tables in `docs/spec.md` from
-  `src/specKeys.ts`; the runner and markdown helpers come from
-  `@jbrowse/autogen`
+  `src/specKeys.ts`, with `@jbrowse/autogen`'s runner and markdown helpers
 
 - `test/layoutDoc.test.ts` fails when `docs/layout.md`'s table and the fields of
   `TubeMapLayout` differ
