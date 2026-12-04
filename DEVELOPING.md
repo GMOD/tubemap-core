@@ -15,6 +15,8 @@ pnpm test:pack
   `src/specKeys.ts`; the runner and markdown helpers come from
   `@jbrowse/autogen`
 
+- `test/layoutDoc.test.ts` fails when `docs/layout.md`'s table and the fields of
+  `TubeMapLayout` differ
 - `test/layout.golden.test.ts` pins every shape and node position for the
   sequenceTubeMap demo examples and a few bundled graphs, under each option that
   picks a different layout path
