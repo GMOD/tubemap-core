@@ -16,7 +16,8 @@ placeFacets(topology, spec, { focusReadNames })
 ```
 
 The tables are generated from `src/specKeys.ts` by `pnpm autogen`, and CI fails
-when they differ from it.
+when they differ from it. The package exports `src/specKeys.ts`, so a host can
+show the same descriptions.
 
 ## The spec
 
