@@ -103,8 +103,8 @@ export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample'] as const
 export type FacetField = (typeof FACET_FIELDS)[number]
 
 // How a tube map draws, as a grammar of graphics: bandage-core's
-// agent-docs/graph-grammar.md, the words GraphGenomeViewer, BandageJS,
-// haplotubemap, ggbandage and ggtubemap share. layoutTopology reads
+// agent-docs/graph-grammar.md, the words GraphGenomeViewer, panbandage,
+// pantubemap, ggbandage and ggtubemap share. layoutTopology reads
 // `transform`, `nodes`, `tubes`, and `reads.show` and `reads.stat`
 // (topologySpec); placement reads `reads.filter` and `facet`. Haplotypes draw
 // first and the reads stack under them.

@@ -7,8 +7,8 @@
 - **Here:** the layout passes from that file, ported to TypeScript with no DOM
   or d3, and moved out of the viewer fork on 2026-09-26 (`8fc102b`)
 - Hashes name commits in this repo; "viewer" marks one in
-  [cmdcolin/haplotubemap](https://github.com/cmdcolin/haplotubemap) from before
-  the move
+  [cmdcolin/pantubemap](https://github.com/cmdcolin/pantubemap) from before the
+  move
 - Add an entry when a change makes the layout draw differently from upstream,
   fixes something upstream still gets wrong, or adds API upstream lacks
 

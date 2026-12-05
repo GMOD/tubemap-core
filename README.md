@@ -4,7 +4,7 @@ sequenceTubeMap's layout: graph nodes and paths (and reads) in, tube map shapes
 out, with no DOM, d3 or React. Its options are a grammar of graphics in the
 words of bandage-core's
 [graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md),
-which GraphGenomeViewer, BandageJS, haplotubemap and ggtubemap share.
+which GraphGenomeViewer, panbandage, pantubemap and ggtubemap share.
 
 ```sh
 pnpm add @jbrowse/tubemap-core
@@ -53,8 +53,8 @@ const layout = layoutTubeMap(
 
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
   JBrowse 2 plugin that browses these graphs by locus
-- [haplotubemap](https://github.com/cmdcolin/haplotubemap): our fork of the tube
-  map app
+- [pantubemap](https://github.com/cmdcolin/pantubemap): our fork of the tube map
+  app
 - [ggtubemap](https://github.com/GMOD/ggtubemap): tube maps as ggplot2 layers
 - [@jbrowse/bandage-core](https://github.com/GMOD/bandage-core): Bandage layout
   and drawing engine
