@@ -196,22 +196,47 @@ export interface Banding {
 export type Bandings = Partial<Record<Part, Banding>>
 
 export interface TubeMapLayout {
-  // 1-indexed with a hole at 0: a signed index
-  // is an oriented visit, and 0 has no sign
-  nodes: LayoutNode[]
-  // the haplotype tracks and placed reads together, sorted by where each
-  // first meets the others, which is the order their shapes were made in
-  tracks: Track[]
-  // the placed reads alone
-  reads: Track[]
-  nodeMap: ReadonlyMap<string, number>
+  /**
+   * What to draw: `rectangles` (straight tube segments), `curves` (tubes
+   * changing lane between nodes), `corners` and `verticalRectangles`
+   * (inversions). Each shape has coordinates and its track's `id`
+   */
   shapes: TrackShapes
+  /**
+   * The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order`
+   * and the `tracks` through each. Indexed from 1, with a hole at 0
+   *
+   * A signed index is an oriented visit, and 0 has no sign
+   */
+  nodes: LayoutNode[]
+  /**
+   * The haplotype tracks and placed reads, each with its `path` and `width`. A
+   * shape's `id` matches its track's `id`
+   *
+   * Sorted by where each first meets the others, which is the order their
+   * shapes were made in
+   */
+  tracks: Track[]
+  /** The placed reads alone */
+  reads: Track[]
+  /**
+   * `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG
+   * `viewBox` from it
+   */
   bounds: ImageBounds
+  /** Node name to index in `nodes` */
+  nodeMap: ReadonlyMap<string, number>
+  /** The count of horizontal order slots */
   maxOrder: number
-  // the name of the track that carries a coordinate for the ruler
+  /** The name of the track a ruler takes coordinates from */
   trackForRuler: string | undefined
-  bandMeta: Map<number, BandMeta>
+  /**
+   * The `Banding` of each part drawn with `stat: 'band'`; empty when no part
+   * bands
+   */
   banded: Bandings
+  /** The label of every band; empty when no part bands */
+  bandMeta: Map<number, BandMeta>
 }
 
 // A node before placement gives it a y and the reads through it

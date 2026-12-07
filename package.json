@@ -41,7 +41,7 @@
     "postversion": "git push --follow-tags"
   },
   "devDependencies": {
-    "@jbrowse/autogen": "^1.2.1",
+    "@jbrowse/autogen": "^1.2.2",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "git-cliff": "^2.14.2",
@@ -50,7 +50,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "rimraf": "^6.1.4",
     "tsrs": "7.1.0-beta.tsrs7",
-    "typescript": "^7.0.2",
+    "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
   },
   "repository": {

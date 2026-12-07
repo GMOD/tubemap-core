@@ -12,4 +12,13 @@ runAutogen([
       'scripts/autogen/spec.ts',
     ],
   },
+  {
+    name: 'layout reference',
+    argv: [
+      'node',
+      '--experimental-strip-types',
+      '--no-warnings',
+      'scripts/autogen/layout.ts',
+    ],
+  },
 ])
