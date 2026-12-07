@@ -53,8 +53,7 @@ const layout = layoutTubeMap(
 
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
   JBrowse 2 plugin that browses these graphs by locus
-- [pantubemap](https://github.com/cmdcolin/pantubemap): our fork of the tube map
-  app
+- [pantubemap](https://github.com/GMOD/pantubemap): our fork of the tube map app
 - [ggtubemap](https://github.com/GMOD/ggtubemap): tube maps as ggplot2 layers
 - [@jbrowse/bandage-core](https://github.com/GMOD/bandage-core): Bandage layout
   and drawing engine
