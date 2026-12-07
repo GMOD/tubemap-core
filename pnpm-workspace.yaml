@@ -4,7 +4,7 @@ minimumReleaseAge: 4320
 # over, and the quarantine would otherwise hold that chain up for three days.
 # Same exemption jbrowse-components carries for the same reason.
 minimumReleaseAgeExclude:
-  - '@jbrowse/autogen@1.2.1 || 1.2.2 || 1.2.3'
+  - '@jbrowse/autogen@1.2.1 || 1.2.2 || 1.2.3 || 2.0.0'
   - '@gmod/*'
   # The TypeScript 7.1 release candidate, for its JavaScript API; its native
   # binaries come in @typescript/typescript-<platform> packages of the same
