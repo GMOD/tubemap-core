@@ -12,7 +12,8 @@
   fixes something upstream still gets wrong, or adds API upstream lacks
 
 The viewer's own differences (in-browser `.gbz.db` and GAM reading, the UI,
-headless rendering) are in its `doc/differences-from-upstream.md`.
+headless rendering) are in its
+[docs/differences-from-upstream.md](https://github.com/GMOD/pantubemap/blob/main/docs/differences-from-upstream.md).
 
 ## New in the layout
 
