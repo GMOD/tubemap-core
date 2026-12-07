@@ -1,3 +1,22 @@
+## [5.0.0](https://github.com/GMOD/tubemap-core/compare/v4.0.0...v5.0.0) (2026-12-07)
+
+### Features
+
+- Docs/spec.md is the schema reference for the spec, the host options and the input nodes and tracks, its tables written by `pnpm autogen` from src/specKeys.ts, description tables the package exports and keyed by each type's keys, with typed examples of every node and tube width; CI runs `pnpm autogen --check`, and DEFAULT_CHAR_WIDTH and TUBE_WIDTH are exported for the tables' defaults ([5326c26](https://github.com/GMOD/tubemap-core/commit/5326c260df8beb1456e94e3d6d8fc0f781e0f2a0))
+- **BREAKING** Facet gains WalkFacet and FACET_FIELDS gains walk, so a host that switches over facet.field or lists its values handles walk: a panel per lifted walk ([f1c42e6](https://github.com/GMOD/tubemap-core/commit/f1c42e604011288d6cbf59cda2eb5ae13a8539ad))
+
+### Other Changes
+
+- Pnpm autogen's runner and markdown helpers come from the published @jbrowse/autogen package, imported by the runner and the spec generator, where scripts/autogen/lib.ts kept a copy of them ([034fba2](https://github.com/GMOD/tubemap-core/commit/034fba22ecc5d5e30a59d4e6688506eee3413d75))
+- The README keeps the install, the example, the spec and where to read on; what layoutTubeMap returns, drawing it, topology and placement and facets move to docs/layout.md, the checks and releasing to DEVELOPING.md, and the spec's keys are left to the generated docs/spec.md ([06fce1c](https://github.com/GMOD/tubemap-core/commit/06fce1c64cf229760533747ba5dd9cac70e8bc21))
+- A test fails when docs/layout.md's table of what layoutTubeMap returns and the fields of TubeMapLayout differ ([bac8816](https://github.com/GMOD/tubemap-core/commit/bac8816c6d3f3bd9733ecf346e65a4e8a5c28a72))
+- @jbrowse/autogen 1.2.1, and DEVELOPING.md, where the README's development section moved, names it in place of the copied lib.ts ([dc559ed](https://github.com/GMOD/tubemap-core/commit/dc559edcad33e3a3502f47a42d95718e9eab0374))
+- Link the Pangenomes section of jbrowse.org's tutorials in place of a hand-picked few HPRC tutorials ([b6b4b17](https://github.com/GMOD/tubemap-core/commit/b6b4b17b0c3dbfb95492f2dcafc3208fbc9c99a8))
+- Simplify the README: the spec section folded into the intro and docs/spec.md, DEVELOPING.md listed under Docs ([e31b6e1](https://github.com/GMOD/tubemap-core/commit/e31b6e1c60a6313cf44d2945a6c3f21d9960860e))
+- Format with the oxfmt config the GMOD graph repos share: oxfmt 0.81.0, prose wrapped at 80, imports sorted with scripts left as written ([7149c2c](https://github.com/GMOD/tubemap-core/commit/7149c2c35de543ba94c7ddd396a1499f0e1cccfd))
+- Update dependencies to their latest versions ([6179902](https://github.com/GMOD/tubemap-core/commit/61799020a82d2fe15eb16d4695f4630501ee80d0))
+- Haplotubemap is pantubemap, at cmdcolin/pantubemap, and BandageJS panbandage, in the README, the docs and a comment. The changelog keeps the names its entries were written under ([13f70f1](https://github.com/GMOD/tubemap-core/commit/13f70f1041543b2aae41caa10e24cc358754ef80))
+
 ## [4.0.0](https://github.com/GMOD/tubemap-core/compare/v3.0.0...v4.0.0) (2026-12-03)
 
 ### Features
