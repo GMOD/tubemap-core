@@ -64,7 +64,10 @@ function spec() {
     ...Object.entries(SPEC_PARTS).flatMap(([part, { description, keys }]) => [
       `### ${code(part)}`,
       description,
-      keyTable(part === 'transform' ? 'transform[]' : part, keys),
+      keyTable(
+        part === 'transform' || part === 'walks' ? `${part}[]` : part,
+        keys,
+      ),
     ]),
     '### Node widths',
     '`nodes.encoding.width` takes one of these; each may also state `field: "length"`, the only field.',

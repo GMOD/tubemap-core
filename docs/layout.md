@@ -132,9 +132,21 @@ const { panels, bounds } = placeFacets(topology, {
 - `facet.field`: `read_group` or `sample_name` splits the reads and repeats
   every haplotype in each panel. `sample` splits the haplotypes by the sample in
   their PanSN names (`parsePanSN`), keeps the reference in every panel, and
-  places the reads in a last panel
-- A panel's `facet` is `{ field, key }`, or `{ field: 'sample', reads: true }`
-  for the reads panel; `placeTubeMap(topology, spec, { panel })` places one
-  panel alone
+  places the reads in a last panel. `walk` gives each walk `spec.walks` lifts a
+  panel of every haplotype, in the order `walks` names them, and places the
+  reads in a last panel, once two or more are lifted; fewer leave one panel, as
+  bandage-core's figure does
+- A panel's `facet` is `{ field, key }`, or `{ field, reads: true }` for the
+  reads panel of a `sample` or `walk` facet;
+  `placeTubeMap(topology, spec, { panel })` places one panel alone
+- A `walk` panel's `key` is the walk its host draws lifted over the rest.
+  `liftedWalkNames(names, walkNames)` resolves `walks[].name` as bandage-core's
+  resolver does, so every host lifts by one rule: a name lifts the walk it or
+  one of its pieces names (`walkOrigin` cuts odgi's `:start-end`, vg's
+  `[start-end]` and a fourth PanSN field), or the one walk whose name it begins
+  up to a `#`. It returns the lifted `walks`, the names of their pieces as
+  `lifted`, and the names that lift nothing as `unmatched`. `facetWalks`
+  resolves against the topology's tracks, the haplotypes the host laid out, and
+  a host's notice of unmatched names should resolve against the same
 - Without `facet`, or with nothing to split, `panels` holds one panel of
   `placeTubeMap`'s layout

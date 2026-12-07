@@ -46,6 +46,7 @@ export const SPEC_PARTS: {
     | `encoding.${keyof NonNullable<Part<'tubes'>['encoding']>}`
   >
   reads: PartDoc<keyof Part<'reads'>>
+  walks: PartDoc<keyof Part<'walks'>[number]>
   facet: PartDoc<keyof Part<'facet'>>
 } = {
   transform: {
@@ -110,6 +111,18 @@ export const SPEC_PARTS: {
       },
     },
   },
+  walks: {
+    description:
+      "The lifted walks, bandage-core's word. A host draws them in their colors over the rest; the layout reads them only to give each a panel under a `walk` facet. `liftedWalkNames` resolves the names as bandage-core's resolver does, against the haplotypes the topology holds, so a walk the host leaves out lifts nothing.",
+    keys: {
+      name: {
+        takes: "a walk's name",
+        default: 'required',
+        description:
+          "The walk, by its name or a piece's, which lifts every piece of it (odgi's `:start-end`, vg's `[start-end]` and a fourth PanSN field mark a piece), or by the start of one walk's PanSN name up to a `#`; a name that begins several walks, or none, lifts nothing",
+      },
+    },
+  },
   facet: {
     description:
       "One panel per value of a field, stacked by `placeFacets`, each at the topology's x.",
@@ -118,7 +131,7 @@ export const SPEC_PARTS: {
         takes: words(FACET_FIELDS),
         default: 'one panel',
         description:
-          '`read_group` or `sample_name` splits the reads and repeats every haplotype in each panel; `sample` splits the haplotypes by the sample in their PanSN names, keeps the reference in every panel, and places the reads in a last panel',
+          '`read_group` or `sample_name` splits the reads and repeats every haplotype in each panel; `sample` splits the haplotypes by the sample in their PanSN names, keeps the reference in every panel, and places the reads in a last panel; `walk` gives each walk `walks` lifts a panel holding every haplotype, for its host to draw that walk lifted over the rest, and places the reads in a last panel, once `walks` lifts two or more; fewer leave one panel, as in the figure bandage-core draws',
       },
     },
   },
@@ -319,5 +332,6 @@ export const EVERY_PART_SPEC: Required<{
     stat: 'identity',
     filter: [{ field: 'mapping_quality', gte: 20 }],
   },
+  walks: [{ name: 'HG002#1' }],
   facet: { field: 'sample' },
 }

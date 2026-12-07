@@ -29,3 +29,15 @@ export function parsePanSN(name: string | undefined): PanSNName | undefined {
   }
   return { sample, haplotype: Number(haplotype), contig }
 }
+
+// A cut subgraph states where a piece sits in its walk's name, as
+// bandage-core's pathOrigin reads it: odgi's `:start-end`, vg's `[start-end]`,
+// and a fourth PanSN field, the fragment's offset. The walk is the name
+// without them.
+const VG_FRAGMENT = /^([^#]*#[^#]*#[^#[]*)#\d+(?:\[\d+-\d+\])?$/
+const RANGE_SUFFIX = /(?::\d+-\d+|\[\d+-\d+\])$/
+
+export function walkOrigin(name: string): string {
+  const fragment = VG_FRAGMENT.exec(name)?.[1]
+  return fragment ?? name.replace(RANGE_SUFFIX, '')
+}

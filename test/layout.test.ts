@@ -7,8 +7,10 @@ import {
   FACET_GAP,
   FACET_LABEL_HEIGHT,
   facetSamples,
+  facetWalks,
   facetHoldsRead,
   facetReads,
+  liftedWalkNames,
   getXCoordinateOfBaseWithinNode,
   layoutTopology,
   layoutTubeMap,
@@ -1307,6 +1309,158 @@ describe('layoutTubeMap', () => {
         expect(panels).toHaveLength(1)
         expect(panels[0]!.facet).toBeUndefined()
         expect(panels[0]!.haplotypeCount).toBe(0)
+      })
+
+      describe('by lifted walk', () => {
+        const byWalk = (walks?: string[]): TubeMapSpec => ({
+          ...mappedAtLeast(10),
+          facet: { field: 'walk' },
+          ...(walks === undefined
+            ? {}
+            : { walks: walks.map(name => ({ name })) }),
+        })
+
+        it('gives each lifted walk a panel of every haplotype, in the order listed, and puts the reads after', () => {
+          const subsets = facetWalks(withReads, byWalk(['Track X', 'HG2#1']))
+          expect(subsets.map(s => s.facet)).toEqual([
+            { field: 'walk', key: 'Track X' },
+            { field: 'walk', key: 'HG2#1#chr1' },
+            { field: 'walk', reads: true },
+          ])
+          expect(subsets[0]!.tracks).toBe(withReads.tracks)
+          expect(subsets.map(s => s.reads.map(r => r.name))).toEqual([
+            [],
+            [],
+            ['a1', 'a2', 'b1', 'n1'],
+          ])
+          expect(subsets[2]!.tracks.map(t => t.name)).toEqual(['GRCh38#0#chr1'])
+        })
+
+        it('is one panel where `walks` lifts fewer than two walks', () => {
+          for (const walks of [undefined, [], ['HG1#1'], ['HG1', 'HG9']]) {
+            expect(facetWalks(withReads, byWalk(walks))).toEqual([])
+            expect(
+              placeFacets(withReads, byWalk(walks)).panels.map(p => p.facet),
+            ).toEqual([undefined])
+          }
+        })
+
+        it('places no reads panel where no read is kept', () => {
+          const lifted = byWalk(['Track X', 'HG2#1'])
+          const bare = layoutTopology(nodes, samples, [])!
+          expect(facetWalks(bare, lifted).map(s => s.facet)).toEqual([
+            { field: 'walk', key: 'Track X' },
+            { field: 'walk', key: 'HG2#1#chr1' },
+          ])
+          expect(
+            facetWalks(withReads, lifted, { focusReadNames: [] }),
+          ).toHaveLength(2)
+          expect(
+            facetWalks(withReads, lifted, { focusReadNames: ['b1'] }).map(s =>
+              s.reads.map(r => r.name),
+            ),
+          ).toEqual([[], [], ['b1']])
+        })
+
+        it('gives a walk one panel however many names lift it', () => {
+          expect(
+            facetWalks(
+              withReads,
+              byWalk(['HG2#1', 'Track X', 'HG2#1#chr1']),
+            ).map(s => ('key' in s.facet ? s.facet.key : 'reads')),
+          ).toEqual(['HG2#1#chr1', 'Track X', 'reads'])
+        })
+
+        it('stacks panels that share node order and x', () => {
+          const lifted = byWalk(['HG1#1', 'Track X'])
+          const { panels } = placeFacets(withReads, lifted)
+          const all = placeTubeMap(withReads, lifted)
+          expect(panels.map(p => p.facet)).toEqual([
+            { field: 'walk', key: 'HG1#1#chr1' },
+            { field: 'walk', key: 'Track X' },
+            { field: 'walk', reads: true },
+          ])
+          expect(haplotypes(panels[0]!.layout)).toEqual(
+            haplotypes(placeTubeMap(withReads, {}, { focusReadNames: [] })),
+          )
+          for (const panel of panels) {
+            expect(placed(panel.layout)).toEqual(placed(all))
+            const alone = placeTubeMap(withReads, lifted, {
+              panel: panel.facet,
+            })
+            expect(alone.shapes).toEqual(panel.layout.shapes)
+          }
+        })
+
+        it('lifts a walk by its whole name, or the one walk a PanSN prefix begins', () => {
+          expect(
+            liftedWalkNames(
+              ['Track X', 'HG2#1', 'HG1', 'HG9'],
+              withReads.tracks.map(t => t.name!),
+            ),
+          ).toEqual({
+            walks: ['Track X', 'HG2#1#chr1'],
+            lifted: ['Track X', 'HG2#1#chr1'],
+            unmatched: ['HG1', 'HG9'],
+          })
+        })
+
+        it('lifts no walk that a name begins without a `#` after it', () => {
+          const circles = ['Circ1', 'Circ10']
+          expect(liftedWalkNames(['Circ1'], circles)).toEqual({
+            walks: ['Circ1'],
+            lifted: ['Circ1'],
+            unmatched: [],
+          })
+          expect(liftedWalkNames(['Circ'], circles).unmatched).toEqual(['Circ'])
+        })
+
+        it('lifts a walk once however many names lift it', () => {
+          expect(
+            liftedWalkNames(
+              ['HG2#1', 'HG2#1#chr1', 'HG2#1'],
+              withReads.tracks.map(t => t.name!),
+            ),
+          ).toEqual({
+            walks: ['HG2#1#chr1'],
+            lifted: ['HG2#1#chr1'],
+            unmatched: [],
+          })
+        })
+
+        it('lifts every piece of a walk, by the name of any piece or of the walk', () => {
+          const pieces = [
+            'HG1#1#ctg#0',
+            'HG1#1#ctg#5000',
+            'K12#1#chr:100-200',
+            'B97#0#chr8#145994[348002-349740]',
+          ]
+          const both = ['HG1#1#ctg#0', 'HG1#1#ctg#5000']
+          for (const name of [...both, 'HG1#1#ctg', 'HG1#1']) {
+            expect(liftedWalkNames([name], pieces)).toEqual({
+              walks: ['HG1#1#ctg'],
+              lifted: both,
+              unmatched: [],
+            })
+          }
+          expect(
+            liftedWalkNames(['K12#1#chr', 'B97#0#chr8:1-5'], pieces),
+          ).toEqual({
+            walks: ['K12#1#chr', 'B97#0#chr8'],
+            lifted: ['K12#1#chr:100-200', 'B97#0#chr8#145994[348002-349740]'],
+            unmatched: [],
+          })
+        })
+
+        it('holds reads in the reads panel alone', () => {
+          const read = { read_group: 'A' }
+          expect(facetHoldsRead({ field: 'walk', key: 'Track X' }, read)).toBe(
+            false,
+          )
+          expect(facetHoldsRead({ field: 'walk', reads: true }, read)).toBe(
+            true,
+          )
+        })
       })
 
       it('holds reads in the reads panel alone', () => {

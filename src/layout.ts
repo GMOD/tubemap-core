@@ -5,7 +5,7 @@
 // placeTubeMap stacks a chosen set of tracks and reads on that topology.
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
-import { parsePanSN } from './panSN.ts'
+import { parsePanSN, walkOrigin } from './panSN.ts'
 
 import type {
   HaplotypeShare,
@@ -98,9 +98,15 @@ export interface ReadPredicate {
 
 export const READ_FACET_FIELDS = ['read_group', 'sample_name'] as const
 export type ReadFacetField = (typeof READ_FACET_FIELDS)[number]
-// A read field, or the sample in the haplotypes' PanSN names
-export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample'] as const
+// A read field, the sample in the haplotypes' PanSN names, or the lifted walk
+export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample', 'walk'] as const
 export type FacetField = (typeof FACET_FIELDS)[number]
+
+// A lifted walk, as bandage-core's grammar names one; liftedWalkNames resolves
+// the name
+export interface LiftedWalk {
+  name: string
+}
 
 // How a tube map draws, as a grammar of graphics: bandage-core's
 // agent-docs/graph-grammar.md, the words GraphGenomeViewer, panbandage,
@@ -128,6 +134,8 @@ export interface TubeMapSpec {
         filter?: readonly ReadPredicate[] | undefined
       }
     | undefined
+  // the lifted walks, which a `walk` facet gives a panel each
+  walks?: readonly LiftedWalk[] | undefined
   // one panel per value of this field, stacked
   facet?: { field: FacetField } | undefined
 }
@@ -150,7 +158,13 @@ export interface ReadFacet {
 export type SampleFacet =
   | { field: 'sample'; key: string | null }
   | { field: 'sample'; reads: true }
-export type Facet = ReadFacet | SampleFacet
+// A walk facet keeps every haplotype and no reads, and its host draws walk
+// `key`, a walk liftedWalkNames returns, lifted over the rest; its `reads`
+// panel keeps the reference and the reads.
+export type WalkFacet =
+  | { field: 'walk'; key: string }
+  | { field: 'walk'; reads: true }
+export type Facet = ReadFacet | SampleFacet | WalkFacet
 
 // What a host decides for a placement, beside the spec: the reads its user
 // picked to show alone, and the one panel to place
@@ -602,7 +616,7 @@ export function facetHoldsRead(
   facet: Facet,
   read: Pick<TopologyTrack, ReadFacetField>,
 ): boolean {
-  return facet.field === 'sample'
+  return facet.field === 'sample' || facet.field === 'walk'
     ? 'reads' in facet
     : (read[facet.field] ?? null) === facet.key
 }
@@ -621,13 +635,19 @@ function selectTracks(
   topology: TubeMapTopology,
   facet: Facet | undefined,
 ): readonly TopologyTrack[] {
-  if (facet?.field !== 'sample') {
+  if (
+    facet === undefined ||
+    (facet.field !== 'sample' && !(facet.field === 'walk' && 'reads' in facet))
+  ) {
     return topology.tracks
   }
   const kept = references(topology)
   return topology.tracks.filter(
     track =>
-      kept.has(track) || (!('reads' in facet) && sampleOf(track) === facet.key),
+      kept.has(track) ||
+      (facet.field === 'sample' &&
+        !('reads' in facet) &&
+        sampleOf(track) === facet.key),
   )
 }
 
@@ -720,6 +740,65 @@ export function facetSamples(
     : [...ofSample, { facet, tracks: selectTracks(topology, facet), reads }]
 }
 
+// The walks lifted names lift, as bandage-core's resolver reads
+// `walks[].name`. Names compare by walkOrigin, so a name lifts every piece of
+// its walk; a name that is no walk's lifts the one walk whose name begins with
+// it up to a `#`, and one that begins several walks, or none, lifts nothing and
+// is returned as unmatched. `walks` lists each lifted walk once, in the order
+// named, and `lifted` the names of their pieces.
+export function liftedWalkNames(
+  names: readonly string[],
+  walkNames: readonly string[],
+) {
+  const pieces = groupBy([...new Set(walkNames)], walkOrigin)
+  const origins = [...pieces.keys()]
+  const resolved = names.map(name => {
+    const own = walkOrigin(name)
+    const begun = origins.filter(origin => origin.startsWith(`${name}#`))
+    return pieces.has(own) ? own : begun.length === 1 ? begun[0] : undefined
+  })
+  const walks = [
+    ...new Set(resolved.flatMap(walk => (walk === undefined ? [] : [walk]))),
+  ]
+  return {
+    walks,
+    lifted: walks.flatMap(walk => pieces.get(walk) ?? []),
+    unmatched: names.filter((_, i) => resolved[i] === undefined),
+  }
+}
+
+// One panel per walk `spec.walks` lifts among the topology's tracks, in the
+// order it names them, each holding every haplotype and no reads, once it
+// lifts two or more, as bandage-core's figure facets. The reads `spec` and `host` keep, when any, go
+// in a last subset with the reference alone. Fewer lifted walks leave nothing
+// to split.
+export function facetWalks(
+  topology: TubeMapTopology,
+  spec: Pick<TubeMapSpec, 'reads' | 'walks'> = {},
+  host: Pick<PlacementHost, 'focusReadNames'> = {},
+): FacetSubset<WalkFacet>[] {
+  const { walks } = liftedWalkNames(
+    (spec.walks ?? []).map(walk => walk.name),
+    topology.tracks.flatMap(track =>
+      track.name === undefined ? [] : [track.name],
+    ),
+  )
+  const keys = walks.length > 1 ? walks : []
+  const ofWalk = keys.map(key => ({
+    facet: { field: 'walk', key } satisfies WalkFacet,
+    tracks: topology.tracks,
+    reads: [],
+  }))
+  const facet: WalkFacet = { field: 'walk', reads: true }
+  const reads =
+    keys.length === 0
+      ? []
+      : selectReads(topology, readFilter(spec, host), facet)
+  return reads.length === 0
+    ? ofWalk
+    : [...ofWalk, { facet, tracks: selectTracks(topology, facet), reads }]
+}
+
 // One placement in a stack of them. Its layout keeps its own coordinates;
 // `offsetY` moves it into the stack.
 export interface FacetPanel {
@@ -752,16 +831,18 @@ export const FACET_GAP = 40
 // one panel of placeTubeMap's layout.
 export function placeFacets(
   topology: TubeMapTopology,
-  spec: Pick<TubeMapSpec, 'reads' | 'facet'> = {},
+  spec: Pick<TubeMapSpec, 'reads' | 'facet' | 'walks'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetedLayout {
   const field = spec.facet?.field
-  const subsets =
+  const subsets: FacetSubset[] =
     field === undefined
       ? []
       : field === 'sample'
         ? facetSamples(topology, spec, host)
-        : facetReads(topology, field, spec, host)
+        : field === 'walk'
+          ? facetWalks(topology, spec, host)
+          : facetReads(topology, field, spec, host)
   if (subsets.length === 0) {
     const layout = placeTubeMap(topology, spec, host)
     return {

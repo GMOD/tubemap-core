@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parsePanSN } from '../src/panSN.ts'
+import { parsePanSN, walkOrigin } from '../src/panSN.ts'
 
 describe('parsePanSN', () => {
   it('reads sample, haplotype and contig from the names the bundled graphs carry', () => {
@@ -50,5 +50,20 @@ describe('parsePanSN', () => {
     ]) {
       expect(parsePanSN(name)).toBeUndefined()
     }
+  })
+})
+
+describe('walkOrigin', () => {
+  it('cuts the piece off a cut walk, as bandage-core reads it', () => {
+    expect(walkOrigin('K12#1#chr:1004500-1004961')).toBe('K12#1#chr')
+    expect(walkOrigin('B97#0#chr8#145994[348002-349740]')).toBe('B97#0#chr8')
+    expect(walkOrigin('B97#0#chr8#145994')).toBe('B97#0#chr8')
+    expect(walkOrigin('B97#0#chr8[348002-349740]')).toBe('B97#0#chr8')
+  })
+
+  it('keeps a name with no piece in it whole', () => {
+    expect(walkOrigin('circle7')).toBe('circle7')
+    expect(walkOrigin('HG00438#2#MT')).toBe('HG00438#2#MT')
+    expect(walkOrigin('chr1:abc')).toBe('chr1:abc')
   })
 })

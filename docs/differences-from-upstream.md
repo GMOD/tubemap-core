@@ -47,7 +47,7 @@ headless rendering) are in its `doc/differences-from-upstream.md`.
 - `tubes.stat` and `reads.stat` band haplotypes and reads independently
   (`b1536a8`)
 - `placeFacets` stacks one aligned panel per read group, read sample or PanSN
-  haplotype sample (`084bc96`, `3fa63a5`)
+  haplotype sample (`084bc96`, `3fa63a5`), or per walk the spec's `walks` lifts
 
 ### Options
 

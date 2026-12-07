@@ -43,6 +43,7 @@ A spec stating every part:
   "nodes": {"encoding":{"width":{"scale":{"type":"log"}}}},
   "tubes": {"stat":"band","encoding":{"strokeWidth":{"field":"frequency","scale":{"type":"linear"}}}},
   "reads": {"show":true,"stat":"identity","filter":[{"field":"mapping_quality","gte":20}]},
+  "walks": [{"name":"HG002#1"}],
   "facet": {"field":"sample"}
 }
 ```
@@ -82,13 +83,21 @@ The reads, which stack under the haplotypes. `layoutTopology` reads `show` and `
 | `reads.stat` | `identity`, `band` | `identity` | One tube per read, or one band per edge as thick as the reads taking it |
 | `reads.filter` | a list of `{ "field": "mapping_quality", "gte": n }` | none | The predicates a read must meet to be placed; a node that only filtered-out reads visit keeps its place |
 
+### `walks`
+
+The lifted walks, bandage-core's word. A host draws them in their colors over the rest; the layout reads them only to give each a panel under a `walk` facet. `liftedWalkNames` resolves the names as bandage-core's resolver does, against the haplotypes the topology holds, so a walk the host leaves out lifts nothing.
+
+| Key | Takes | Default | What it does |
+| --- | --- | --- | --- |
+| `walks[].name` | a walk's name | required | The walk, by its name or a piece's, which lifts every piece of it (odgi's `:start-end`, vg's `[start-end]` and a fourth PanSN field mark a piece), or by the start of one walk's PanSN name up to a `#`; a name that begins several walks, or none, lifts nothing |
+
 ### `facet`
 
 One panel per value of a field, stacked by `placeFacets`, each at the topology's x.
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `facet.field` | `read_group`, `sample_name`, `sample` | one panel | `read_group` or `sample_name` splits the reads and repeats every haplotype in each panel; `sample` splits the haplotypes by the sample in their PanSN names, keeps the reference in every panel, and places the reads in a last panel |
+| `facet.field` | `read_group`, `sample_name`, `sample`, `walk` | one panel | `read_group` or `sample_name` splits the reads and repeats every haplotype in each panel; `sample` splits the haplotypes by the sample in their PanSN names, keeps the reference in every panel, and places the reads in a last panel; `walk` gives each walk `walks` lifts a panel holding every haplotype, for its host to draw that walk lifted over the rest, and places the reads in a last panel, once `walks` lifts two or more; fewer leave one panel, as in the figure bandage-core draws |
 
 ### Node widths
 
