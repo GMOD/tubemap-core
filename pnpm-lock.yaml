@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@jbrowse/autogen':
-        specifier: ^1.2.2
-        version: 1.2.2
+        specifier: ^1.2.3
+        version: 1.2.3
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -68,8 +68,8 @@ packages:
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
-  '@jbrowse/autogen@1.2.2':
-    resolution: {integrity: sha512-Nlfioy9gHur+HxrEXhFORs6umf7Gvj/WRUT8fQ3m+TU3P8f70HOOrLMkLvM4KoJGUPcIyhcfA+W8N8jRYWWIKQ==}
+  '@jbrowse/autogen@1.2.3':
+    resolution: {integrity: sha512-ccNv75E1Fa4gVmBcjplp2haQTIXz+JkmQNXf2PwMWunKNxEKsNqJVtyxt4jlT8axi8F/WPiJC3CRRHy4elEDqQ==}
     engines: {node: '>=22.15.0'}
 
   '@jridgewell/resolve-uri@3.1.3':
@@ -1169,7 +1169,7 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
-  '@jbrowse/autogen@1.2.2': {}
+  '@jbrowse/autogen@1.2.3': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 
