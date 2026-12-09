@@ -632,6 +632,100 @@ describe('layoutTubeMap', () => {
     expectFiniteGeometry(rare)
   })
 
+  describe('an input that would draw nothing finite', () => {
+    const read: InputTrack = {
+      id: 9,
+      name: 'r1',
+      type: 'read',
+      sequence: ['1', '3'],
+      sourceTrackID: 1,
+      sequenceNew: [
+        { nodeName: '1', mismatches: [{ type: 'substitution', pos: 2 }] },
+      ],
+    }
+    const stating = (field: string, value: unknown): object => ({
+      [field]: value,
+    })
+    const withTrack = (field: string, value: unknown) => () =>
+      layoutTubeMap(nodes, [
+        tracks[0]!,
+        { ...tracks[1]!, ...stating(field, value) },
+      ])
+    const withRead = (field: string, value: unknown) => () =>
+      layoutTubeMap(nodes, tracks, [{ ...read, ...stating(field, value) }])
+    const withMismatch = (field: string, value: unknown) => () =>
+      layoutTopology(nodes, tracks, [
+        {
+          ...read,
+          sequenceNew: [
+            {
+              nodeName: '1',
+              mismatches: [
+                { type: 'deletion', pos: 2, ...stating(field, value) },
+              ],
+            },
+          ],
+        },
+      ])
+    const withNode = (value: unknown) => () =>
+      layoutTubeMap(
+        [...nodes, { name: 'long', ...stating('sequenceLength', value) }],
+        tracks,
+      )
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, -2, '3', null])(
+      'throws naming the track whose count is %j',
+      count => {
+        expect(withTrack('count', count)).toThrow(
+          /^Track alt states count .*, where it takes a number of 0 or more$/,
+        )
+      },
+    )
+
+    it('names the value it does not take as it was given', () => {
+      expect(withTrack('count', '3')).toThrow(
+        'Track alt states count "3", where it takes a number of 0 or more',
+      )
+      expect(withTrack('count', Number.NaN)).toThrow(
+        'Track alt states count NaN, where it takes a number of 0 or more',
+      )
+    })
+
+    it('throws naming the node whose length is no length', () => {
+      for (const length of [Number.NaN, -5, '10']) {
+        expect(withNode(length)).toThrow(
+          /^Node long states sequenceLength .*, where it takes a number of 0 or more$/,
+        )
+      }
+    })
+
+    it("throws naming the read whose offset, cover or mismatch is no base's", () => {
+      expect(withRead('firstNodeOffset', Number.NaN)).toThrow(
+        'Track r1 states firstNodeOffset NaN, where it takes a number of 0 or more',
+      )
+      expect(withRead('finalNodeCoverLength', -4)).toThrow(
+        'Track r1 states finalNodeCoverLength -4, where it takes a number of 0 or more',
+      )
+      expect(withMismatch('pos', '2')).toThrow(
+        'Track r1 states a mismatch on node 1 at pos "2", where it takes a number of 0 or more',
+      )
+      expect(withMismatch('pos', undefined)).toThrow(
+        'Track r1 states a mismatch on node 1 at pos undefined, where it takes a number of 0 or more',
+      )
+      expect(withMismatch('length', Number.NaN)).toThrow(
+        'Track r1 states a mismatch on node 1 of length NaN, where it takes a number of 0 or more',
+      )
+    })
+
+    it('takes a count of 0 or a fraction, a node of no bases and a read that states neither offset', () => {
+      expect(withTrack('count', 0)).not.toThrow()
+      expect(withTrack('count', 0.2)).not.toThrow()
+      expect(withNode(0)).not.toThrow()
+      expect(withRead('mapping_quality', Number.NaN)).not.toThrow()
+      expectFiniteGeometry(layoutTubeMap(nodes, tracks, [read])!)
+    })
+  })
+
   // a walk standing for n identical haplotypes is n tubes wide, so two
   // bundles' widths compare as their counts
   it('widens a tube by its count linearly when asked', () => {

@@ -1,3 +1,5 @@
+import { isNumber, shown } from './values.ts'
+
 import type {
   NodeWidth,
   PlacementHost,
@@ -63,17 +65,7 @@ const isPlain = (value: unknown): value is Plain =>
 const isList = (value: unknown): value is readonly unknown[] =>
   Array.isArray(value)
 
-const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
-
 const at = (path: string, key: string) => (path ? `${path}.${key}` : key)
-
-const shown = (value: unknown) =>
-  typeof value === 'number' || typeof value === 'bigint' || value === undefined
-    ? String(value)
-    : typeof value === 'function' || typeof value === 'symbol'
-      ? `a ${typeof value}`
-      : JSON.stringify(value)
 
 function refuse(problems: SpecProblem[], path: string, message: string) {
   problems.push({ path, message })

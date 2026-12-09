@@ -6,6 +6,7 @@
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
+import { unreadInput } from './readInputs.ts'
 import { BOUNDS, tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
 
 import type {
@@ -482,15 +483,6 @@ export function layoutTubeMap(
   return topology && placeTubeMap(topology, spec, host)
 }
 
-function refuseFreq(tracks: readonly InputTrack[]) {
-  const unmigrated = tracks.find(track => 'freq' in track)
-  if (unmigrated !== undefined) {
-    throw new Error(
-      `Track ${unmigrated.name ?? unmigrated.id} states freq, which is count since 6.0: the haplotypes a track stands for`,
-    )
-  }
-}
-
 type BusiestEdges = Partial<Record<Part, number | undefined>>
 
 interface Placement {
@@ -517,7 +509,6 @@ export function layoutTopology(
 ): TubeMapTopology | undefined {
   tubeMapSpecOf(spec)
   tubeMapHostOf(host)
-  refuseFreq([...inputTracks, ...inputReads])
   const topology = arrangeTopology(
     inputNodes,
     inputTracks,
@@ -578,6 +569,10 @@ function arrangeTopology(
   spec: TopologySpec,
   host: TopologyHost,
 ): TubeMapTopology | undefined {
+  const unread = unreadInput(inputNodes, [...inputTracks, ...inputReads])
+  if (unread !== undefined) {
+    throw new Error(unread)
+  }
   const state = emptyState(configFrom(spec, host))
 
   if (inputNodes.length === 0 || inputTracks.length === 0) {

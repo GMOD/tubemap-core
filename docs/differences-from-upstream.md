@@ -211,6 +211,10 @@ headless rendering) are in its
   position and fails on the first visit past them
 - The layout throws naming the track and the unknown node it visits; upstream
   fails later on `undefined` (`2f36cb8`)
+- The layout throws naming the track or node whose `count`, `sequenceLength`,
+  `firstNodeOffset`, `finalNodeCoverLength` or mismatch `pos` or `length` is not
+  a number of 0 or more. A `count` of NaN gave bounds of NaN, and one of `"3"`
+  was read as 3
 - A haplotype that steps on no node is left out, as a read that steps on none
   already was
 

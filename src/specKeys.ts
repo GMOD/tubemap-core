@@ -295,7 +295,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
       'Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states',
   },
   count: {
-    takes: 'a number',
+    takes: 'a number of 0 or more',
     default: 'none',
     description:
       'How many haplotypes share the walk, which a tube width by `count` and a band read',
