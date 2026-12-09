@@ -17,7 +17,12 @@ import {
   tubeMapHostOf,
   tubeMapSpecOf,
 } from '../src/readSpec.ts'
-import { EVERY_PART_SPEC, NODE_WIDTHS, TUBE_WIDTHS } from '../src/specKeys.ts'
+import {
+  EVERY_PART_SPEC,
+  NODE_WIDTHS,
+  READ_PREDICATES,
+  TUBE_WIDTHS,
+} from '../src/specKeys.ts'
 
 import type { NodeWidth, TubeMapSpec, TubeWidth } from '../src/layout.ts'
 import type { InputNode, InputTrack } from '../src/types.ts'
@@ -65,6 +70,7 @@ const tubeWidth = (strokeWidth: unknown) => ({
   tubes: { encoding: { strokeWidth } },
 })
 const nodeWidth = (width: unknown) => ({ nodes: { encoding: { width } } })
+const filter = (...predicates: unknown[]) => ({ reads: { filter: predicates } })
 
 const tubesAs = (strokeWidth: TubeWidth): TubeMapSpec => ({
   tubes: { encoding: { strokeWidth } },
@@ -105,7 +111,14 @@ describe('a spec the layout documents reads clean', () => {
     },
   )
 
-  it('reads every spec and width docs/spec.md shows', () => {
+  it.each(READ_PREDICATES.map(({ spec }) => spec))(
+    'reads the read predicate %j',
+    predicate => {
+      expect(problemsOf(filter(predicate))).toEqual([])
+    },
+  )
+
+  it('reads every spec, width and predicate docs/spec.md shows', () => {
     const page = readFileSync('docs/spec.md', 'utf8')
     const whole = [...page.matchAll(/```json\n([\s\S]*?)```/g)].map(
       ([, json = '']): unknown => JSON.parse(json),
@@ -120,10 +133,14 @@ describe('a spec the layout documents reads clean', () => {
       ...whole,
       ...widths('Node widths', nodeWidth),
       ...widths('Tube widths', tubeWidth),
+      ...widths('Read predicates', filter),
     ]
     expect(whole.length).toBeGreaterThan(0)
     expect(shown.length).toBe(
-      whole.length + NODE_WIDTHS.length + TUBE_WIDTHS.length,
+      whole.length +
+        NODE_WIDTHS.length +
+        TUBE_WIDTHS.length +
+        READ_PREDICATES.length,
     )
     expect(shown.flatMap(problemsOf)).toEqual([])
   })
@@ -158,18 +175,6 @@ describe('a misspelt key or value is named at its path', () => {
     [
       { reads: { filter: { field: 'mapping_quality', gte: 20 } } },
       'reads.filter takes a list, not {"field":"mapping_quality","gte":20}',
-    ],
-    [
-      { reads: { filter: [{ field: 'mapq', gte: 20 }] } },
-      'reads.filter[0].field takes one of "mapping_quality", not "mapq"',
-    ],
-    [
-      { reads: { filter: [{ field: 'mapping_quality', gte: '20' }] } },
-      'reads.filter[0].gte takes a number, not "20"',
-    ],
-    [
-      { reads: { filter: [{ field: 'mapping_quality', gte: Number.NaN }] } },
-      'reads.filter[0].gte takes a number, not NaN',
     ],
     [
       { reads: { softclips: { show: false } } },
@@ -234,17 +239,6 @@ describe('a misspelt key or value is named at its path', () => {
     })
   }
 
-  it('names a predicate key it does not have and the one left unstated', () => {
-    expect(
-      problemsOf({
-        reads: { filter: [{ field: 'mapping_quality', gt: 99 }] },
-      }),
-    ).toEqual([
-      'reads.filter[0].gt is no key here: reads.filter[0] takes field, gte',
-      'reads.filter[0].gte is required',
-    ])
-  })
-
   it('names every problem of a spec at once', () => {
     expect(
       problemsOf({
@@ -259,6 +253,95 @@ describe('a misspelt key or value is named at its path', () => {
     expect(() => tubeMapSpecOf(spec)).toThrow(
       /^the spec does not read: the spec takes an object, not /,
     )
+  })
+})
+
+describe('a read predicate that tests nothing is refused', () => {
+  const fields =
+    '"mapping_quality", "score", "read_group", "sample_name", "name", "is_reverse"'
+  const refused: readonly (readonly [unknown, ...string[]])[] = [
+    [
+      { field: 'mapq', gte: 20 },
+      `reads.filter[0].field takes one of ${fields}, not "mapq"`,
+    ],
+    [{ gte: 20 }, 'reads.filter[0].field is required'],
+    [
+      { field: 'cigar_string', equal: '10M' },
+      `reads.filter[0].field takes one of ${fields}, not "cigar_string"`,
+    ],
+    [
+      { field: 'mapping_quality' },
+      'reads.filter[0] takes one or more of gte, gt, lte, lt',
+    ],
+    [
+      { field: 'read_group' },
+      'reads.filter[0] takes equal or oneOf, one of them',
+    ],
+    [
+      { field: 'read_group', equal: 'g1', oneOf: ['g2'] },
+      'reads.filter[0] takes equal or oneOf, one of them',
+    ],
+    [
+      { field: 'mapping_quality', equal: 60 },
+      'reads.filter[0].equal is no key here: a predicate on a number takes field, gte, gt, lte, lt',
+      'reads.filter[0] takes one or more of gte, gt, lte, lt',
+    ],
+    [
+      { field: 'read_group', gte: 5 },
+      'reads.filter[0].gte is no key here: a predicate on text takes field, equal, oneOf',
+      'reads.filter[0] takes equal or oneOf, one of them',
+    ],
+    [
+      { field: 'is_reverse', lt: 1 },
+      'reads.filter[0].lt is no key here: a predicate on true or false takes field, equal, oneOf',
+      'reads.filter[0] takes equal or oneOf, one of them',
+    ],
+    [
+      { field: 'mapping_quality', gte: '20' },
+      'reads.filter[0].gte takes a number, not "20"',
+    ],
+    [
+      { field: 'score', lt: Number.NaN },
+      'reads.filter[0].lt takes a number, not NaN',
+    ],
+    [
+      { field: 'mapping_quality', gte: 20, lte: Number.POSITIVE_INFINITY },
+      'reads.filter[0].lte takes a number, not Infinity',
+    ],
+    [
+      { field: 'is_reverse', equal: 'yes' },
+      'reads.filter[0].equal takes true or false, not "yes"',
+    ],
+    [
+      { field: 'read_group', equal: 5 },
+      'reads.filter[0].equal takes a string, not 5',
+    ],
+    [
+      { field: 'read_group', oneOf: 'g1' },
+      'reads.filter[0].oneOf takes a list, not "g1"',
+    ],
+    [
+      { field: 'name', oneOf: ['r1', 2] },
+      'reads.filter[0].oneOf[1] takes a string, not 2',
+    ],
+    [
+      'mapping_quality',
+      'reads.filter[0] takes an object, not "mapping_quality"',
+    ],
+  ]
+
+  for (const [predicate, ...problems] of refused) {
+    it(JSON.stringify(predicate), () => {
+      expect(problemsOf(filter(predicate))).toEqual(problems)
+    })
+  }
+
+  it('names the predicate of a list that does not read', () => {
+    expect(
+      problemsOf(
+        filter({ field: 'mapping_quality', gte: 20 }, { field: 'score' }),
+      ),
+    ).toEqual(['reads.filter[1] takes one or more of gte, gt, lte, lt'])
   })
 })
 
@@ -477,12 +560,10 @@ describe('the layout checks what it is given', () => {
     expect(() => facetWalks(topology, unfiltered)).toThrow(refusal)
   })
 
-  it('refuses a filter that kept every read by a key it did not read', () => {
-    const above: object = {
-      reads: { filter: [{ field: 'mapping_quality', gt: 99 }] },
-    }
+  it('refuses a filter that kept no read by an operator it did not have', () => {
+    const above: object = filter({ field: 'mapping_quality', above: 99 })
     expect(() => placeTubeMap(topology, above)).toThrow(
-      'the spec does not read: reads.filter[0].gt is no key here: reads.filter[0] takes field, gte; reads.filter[0].gte is required',
+      'the spec does not read: reads.filter[0].above is no key here: a predicate on a number takes field, gte, gt, lte, lt; reads.filter[0] takes one or more of gte, gt, lte, lt',
     )
   })
 

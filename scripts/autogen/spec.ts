@@ -13,6 +13,8 @@ import {
   INPUT_TRACK_KEYS,
   type KeyDoc,
   NODE_WIDTHS,
+  READ_PREDICATE_RULE,
+  READ_PREDICATES,
   SPEC_PARTS,
   TUBE_WIDTHS,
   type VariantDoc,
@@ -36,9 +38,12 @@ const keyTable = (prefix: string, keys: Record<string, KeyDoc>) =>
     ]),
   )
 
-const variantTable = (variants: readonly VariantDoc<unknown>[]) =>
+const variantTable = (
+  variants: readonly VariantDoc<unknown>[],
+  does = 'Draws',
+) =>
   markdownTable(
-    ['Value', 'Draws'],
+    ['Value', does],
     variants.map(({ spec, description }) => [code(spec), description]),
   )
 
@@ -75,6 +80,9 @@ function spec() {
     '### Tube widths',
     '`tubes.encoding.strokeWidth` takes one of these. `domain` and `range` belong to a linear scale, and `invalid` to a log one.',
     variantTable(TUBE_WIDTHS),
+    '### Read predicates',
+    `\`reads.filter\` takes a list of these. ${READ_PREDICATE_RULE}`,
+    variantTable(READ_PREDICATES, 'Keeps'),
   ].join('\n\n')
 }
 

@@ -6,12 +6,21 @@ import {
   DEFAULT_CHAR_WIDTH,
   type NodeWidth,
   type PlacementHost,
+  type ReadPredicate,
   type TopologyHost,
   TUBE_WIDTH,
   type TubeMapSpec,
   type TubeWidth,
 } from './layout.ts'
-import { FACET_FIELDS, STATS, STEP_TYPES } from './readSpec.ts'
+import {
+  BOUNDS,
+  FACET_FIELDS,
+  READ_FLAG_FIELDS,
+  READ_NUMBER_FIELDS,
+  READ_TEXT_FIELDS,
+  STATS,
+  STEP_TYPES,
+} from './readSpec.ts'
 
 import type { InputNode, InputTrack } from './types.ts'
 
@@ -104,10 +113,10 @@ export const SPEC_PARTS: {
           'One tube per read, or one band per edge as thick as the reads taking it',
       },
       filter: {
-        takes: 'a list of `{ "field": "mapping_quality", "gte": n }`',
+        takes: 'a list of read predicates, below',
         default: 'none',
         description:
-          'The predicates a read must meet to be placed; a node that only filtered-out reads visit keeps its place',
+          'The predicates a read must meet, every one, to be placed; a node that only filtered-out reads visit keeps its place',
       },
     },
   },
@@ -178,6 +187,31 @@ export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
     description: `Linear: \`domain[1]\` haplotypes to \`range[1]\` px, unset ${TUBE_WIDTH} px a haplotype, so widths compare as counts`,
   },
   { spec: { value: 6 }, description: 'Every tube 6 px, counts unread' },
+]
+
+export const READ_PREDICATE_RULE = `A predicate is Vega-Lite's field predicate. One or more of ${words(BOUNDS)} bound a number, ${words(READ_NUMBER_FIELDS)}, where a read that states none counts as 0. \`equal\` or \`oneOf\` tests ${words(READ_TEXT_FIELDS)}, where a read that states none is \`null\`, and ${words(READ_FLAG_FIELDS)}, where it is \`false\`.`
+
+export const READ_PREDICATES: readonly VariantDoc<ReadPredicate>[] = [
+  {
+    spec: { field: 'mapping_quality', gte: 20 },
+    description: 'The reads mapped at quality 20 or above',
+  },
+  {
+    spec: { field: 'mapping_quality', gt: 0, lt: 60 },
+    description: 'Those above 0 and below 60: every bound stated holds',
+  },
+  {
+    spec: { field: 'is_reverse', equal: false },
+    description: 'The reads on the forward strand',
+  },
+  {
+    spec: { field: 'read_group', oneOf: ['tumor', 'normal'] },
+    description: 'The reads of either read group',
+  },
+  {
+    spec: { field: 'sample_name', equal: null },
+    description: 'The reads that state no sample',
+  },
 ]
 
 export const HOST_KEYS: Record<
@@ -288,7 +322,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   mapping_quality: {
     takes: 'a number',
     default: 'none',
-    description: "A read's mapping quality, which `reads.filter` tests",
+    description: "A read's mapping quality, which `reads.filter` bounds",
   },
   is_secondary: {
     takes: '`true`, `false`',
@@ -318,7 +352,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   score: {
     takes: 'a number',
     default: 'none',
-    description: 'Carried through for the host; the layout does not read it',
+    description: "A read's alignment score, which `reads.filter` bounds",
   },
 }
 

@@ -6,9 +6,17 @@
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
-import { tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
+import { BOUNDS, tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
 
-import type { FacetField, ReadFacetField, Stat } from './readSpec.ts'
+import type {
+  Bound,
+  FacetField,
+  ReadFacetField,
+  ReadFlagField,
+  ReadNumberField,
+  ReadTextField,
+  Stat,
+} from './readSpec.ts'
 import type {
   HaplotypeShare,
   ImageBounds,
@@ -91,11 +99,17 @@ export type TubeWidth =
   | { field: 'count'; scale?: { type?: 'log'; invalid?: number } }
   | { field: 'count'; scale: LinearScale }
 
-// A read kept by every predicate draws
-export interface ReadPredicate {
-  field: 'mapping_quality'
-  gte: number
-}
+type AtLeastOne<T> = { [K in keyof T]: Pick<T, K> & Partial<T> }[keyof T]
+
+// A read kept by every predicate draws. Vega-Lite's field predicates: bounds
+// on a number, where an unset value counts as 0, and `equal` or `oneOf` on
+// text, where an unset value is null, or on a flag, where it is false.
+export type ReadPredicate =
+  | ({ field: ReadNumberField } & AtLeastOne<Record<Bound, number>>)
+  | { field: ReadTextField; equal: string | null }
+  | { field: ReadTextField; oneOf: readonly (string | null)[] }
+  | { field: ReadFlagField; equal: boolean }
+  | { field: ReadFlagField; oneOf: readonly boolean[] }
 
 // A lifted walk, as bandage-core's grammar names one; liftedWalkNames resolves
 // the name
@@ -667,6 +681,33 @@ function readFilter(
   }
 }
 
+const WITHIN: Record<Bound, (value: number, bound: number) => boolean> = {
+  gte: (value, bound) => value >= bound,
+  gt: (value, bound) => value > bound,
+  lte: (value, bound) => value <= bound,
+  lt: (value, bound) => value < bound,
+}
+
+const stated = (read: TopologyTrack, field: ReadTextField | ReadFlagField) =>
+  field === 'is_reverse' ? (read.is_reverse ?? false) : (read[field] ?? null)
+
+const holds = (values: readonly (string | boolean | null)[], value: unknown) =>
+  values.some(member => member === value)
+
+function meets(read: TopologyTrack, predicate: ReadPredicate) {
+  return 'equal' in predicate
+    ? stated(read, predicate.field) === predicate.equal
+    : 'oneOf' in predicate
+      ? holds(predicate.oneOf, stated(read, predicate.field))
+      : BOUNDS.every(bound => {
+          const limit = predicate[bound]
+          return (
+            limit === undefined ||
+            WITHIN[bound](read[predicate.field] ?? 0, limit)
+          )
+        })
+}
+
 function selectReads(
   topology: TubeMapTopology,
   { predicates, focus }: ReadFilter,
@@ -674,7 +715,7 @@ function selectReads(
 ): readonly TopologyTrack[] {
   return topology.reads.filter(
     read =>
-      predicates.every(p => (read[p.field] ?? 0) >= p.gte) &&
+      predicates.every(predicate => meets(read, predicate)) &&
       (focus === null || (read.name !== undefined && focus.has(read.name))) &&
       (panel === undefined || facetHoldsRead(panel, read)),
   )

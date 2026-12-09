@@ -20,7 +20,12 @@ import {
 } from '../src/layout.ts'
 import { readMismatches } from '../src/mismatches.ts'
 
-import type { NodeWidth, TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
+import type {
+  NodeWidth,
+  ReadPredicate,
+  TubeMapLayout,
+  TubeMapSpec,
+} from '../src/layout.ts'
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
 
 // A SNP bubble: the reference walks 1 2 4, the alternate 1 3 4.
@@ -1416,6 +1421,87 @@ describe('layoutTubeMap', () => {
       expect(placed(confident)).toEqual(placed(all))
       expect(placed(focused)).toEqual(placed(all))
       expect(topology).toEqual(snapshot)
+    })
+
+    describe('read predicates', () => {
+      const mapped: InputTrack[] = [
+        { name: 'low', mapping_quality: 10, read_group: 'g1', score: 5 },
+        { name: 'mid', mapping_quality: 30, read_group: 'g2' },
+        { name: 'high', mapping_quality: 60, sample_name: 's1' },
+        { name: 'unmapped' },
+        { name: 'reverse', mapping_quality: 60, is_reverse: true },
+      ].map((read, i) => ({
+        ...read,
+        id: 10 + i,
+        type: 'read',
+        sequence: ['1', '3'],
+        sourceTrackID: 1,
+      }))
+      const topology = layoutTopology(nodes, tracks, mapped)!
+      const kept = (...filter: ReadPredicate[]) =>
+        placeTubeMap(topology, { reads: { filter } })
+          .reads.map(read => read.name)
+          .toSorted()
+
+      it('keeps the reads under an upper bound, an unset quality counting as 0', () => {
+        expect(kept({ field: 'mapping_quality', lt: 60 })).toEqual([
+          'low',
+          'mid',
+          'unmapped',
+        ])
+        expect(kept({ field: 'mapping_quality', lte: 10 })).toEqual([
+          'low',
+          'unmapped',
+        ])
+      })
+
+      it('keeps the reads within every bound one predicate states', () => {
+        expect(kept({ field: 'mapping_quality', gte: 10, lt: 60 })).toEqual([
+          'low',
+          'mid',
+        ])
+        expect(kept({ field: 'mapping_quality', gt: 10, lte: 30 })).toEqual([
+          'mid',
+        ])
+        expect(kept({ field: 'score', gt: 0 })).toEqual(['low'])
+      })
+
+      it('keeps the reads of one strand, an unset strand being forward', () => {
+        expect(kept({ field: 'is_reverse', equal: true })).toEqual(['reverse'])
+        expect(kept({ field: 'is_reverse', equal: false })).toEqual([
+          'high',
+          'low',
+          'mid',
+          'unmapped',
+        ])
+        expect(
+          kept({ field: 'is_reverse', oneOf: [true, false] }),
+        ).toHaveLength(5)
+      })
+
+      it('keeps the reads of the read groups listed, null naming those with none', () => {
+        expect(kept({ field: 'read_group', oneOf: ['g1', 'g2'] })).toEqual([
+          'low',
+          'mid',
+        ])
+        expect(kept({ field: 'read_group', oneOf: ['g2', null] })).toEqual([
+          'high',
+          'mid',
+          'reverse',
+          'unmapped',
+        ])
+        expect(kept({ field: 'sample_name', equal: null })).toHaveLength(4)
+        expect(kept({ field: 'name', equal: 'mid' })).toEqual(['mid'])
+      })
+
+      it('keeps the reads every predicate keeps', () => {
+        expect(
+          kept(
+            { field: 'mapping_quality', gte: 30 },
+            { field: 'is_reverse', equal: false },
+          ),
+        ).toEqual(['high', 'mid'])
+      })
     })
 
     it('lays out as placing the composed phases would', () => {

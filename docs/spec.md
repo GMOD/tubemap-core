@@ -35,7 +35,7 @@ and `facetWalks` each throw one error listing every key or value they do not
 have, at its path:
 
 ```text
-the spec does not read: tubes.stat takes one of "identity", "band", not "bands"; reads.filter[0].gte is required
+the spec does not read: tubes.stat takes one of "identity", "band", not "bands"; reads.filter[0] takes one or more of gte, gt, lte, lt
 ```
 
 - `readTubeMapSpec(value)` returns `{ spec }`, or `{ problems }`, each problem a
@@ -46,9 +46,11 @@ the spec does not read: tubes.stat takes one of "identity", "band", not "bands";
 
 What is refused:
 
-- A key no part has, such as `tranform`, `facets` or `reads.filter[].gt`
+- A key no part has, such as `tranform`, `facets` or `tubes.sort`
 - A value outside a key's table, such as a `stat` of `bands` or a `facet.field`
   of `haplotype`
+- A read predicate on a field it does not have, with no operator, with an
+  operator that does not fit its field, or with a bound that is not a number
 - A number that is no size: a `value` or `invalid` that is not a number of 0 or
   more, a `range` that is not `[0, n]`, and a `domain` that is not `[0, n]` with
   `n` above 0, which a scale divides by
@@ -109,7 +111,7 @@ The reads, which stack under the haplotypes. `layoutTopology` reads `show` and `
 | --- | --- | --- | --- |
 | `reads.show` | `true`, `false` | `true` | Lay out the reads |
 | `reads.stat` | `identity`, `band` | `identity` | One tube per read, or one band per edge as thick as the reads taking it |
-| `reads.filter` | a list of `{ "field": "mapping_quality", "gte": n }` | none | The predicates a read must meet to be placed; a node that only filtered-out reads visit keeps its place |
+| `reads.filter` | a list of read predicates, below | none | The predicates a read must meet, every one, to be placed; a node that only filtered-out reads visit keeps its place |
 
 ### `walks`
 
@@ -149,6 +151,18 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 | `{"field":"count","scale":{"type":"log","invalid":10}}` | The log scale, with 10 px for a tube with no count |
 | `{"field":"count","scale":{"type":"linear","domain":[0,1],"range":[0,15]}}` | Linear: `domain[1]` haplotypes to `range[1]` px, unset 15 px a haplotype, so widths compare as counts |
 | `{"value":6}` | Every tube 6 px, counts unread |
+
+### Read predicates
+
+`reads.filter` takes a list of these. A predicate is Vega-Lite's field predicate. One or more of `gte`, `gt`, `lte`, `lt` bound a number, `mapping_quality`, `score`, where a read that states none counts as 0. `equal` or `oneOf` tests `read_group`, `sample_name`, `name`, where a read that states none is `null`, and `is_reverse`, where it is `false`.
+
+| Value | Keeps |
+| --- | --- |
+| `{"field":"mapping_quality","gte":20}` | The reads mapped at quality 20 or above |
+| `{"field":"mapping_quality","gt":0,"lt":60}` | Those above 0 and below 60: every bound stated holds |
+| `{"field":"is_reverse","equal":false}` | The reads on the forward strand |
+| `{"field":"read_group","oneOf":["tumor","normal"]}` | The reads of either read group |
+| `{"field":"sample_name","equal":null}` | The reads that state no sample |
 <!-- prettier-ignore-end -->
 <!-- end generated: spec -->
 
@@ -200,12 +214,12 @@ A haplotype or a read; the read fields are those vg extracts.
 | `sequenceNew` | a list of `{ nodeName, mismatches }` | none | A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out |
 | `firstNodeOffset` | bases | `0` | Where a read starts in its first node |
 | `finalNodeCoverLength` | bases | `0` | How far a read covers its last node |
-| `mapping_quality` | a number | none | A read's mapping quality, which `reads.filter` tests |
+| `mapping_quality` | a number | none | A read's mapping quality, which `reads.filter` bounds |
 | `is_secondary` | `true`, `false` | `false` | A secondary alignment, which the layout leaves out |
 | `is_reverse` | `true`, `false` | `false` | A read on the reverse strand, which `readColor` colors blue |
 | `sample_name` | text or `null` | none | A read's sample, a `facet.field` |
 | `read_group` | text or `null` | none | A read's read group, a `facet.field` |
 | `cigar_string` | text | none | Carried through for the host; the layout does not read it |
-| `score` | a number | none | Carried through for the host; the layout does not read it |
+| `score` | a number | none | A read's alignment score, which `reads.filter` bounds |
 <!-- prettier-ignore-end -->
 <!-- end generated: inputs -->

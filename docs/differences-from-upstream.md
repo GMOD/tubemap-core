@@ -80,6 +80,10 @@ headless rendering) are in its
 - `tubes.encoding.strokeWidth` sets the tube width (`c78fcb8`), and by `count`
   under a linear scale makes a walk standing for n haplotypes n tubes wide
   (`518f125`)
+- `reads.filter` takes Vega-Lite's field predicates: one or more of `gte`, `gt`,
+  `lte` and `lt` on `mapping_quality` or `score`, and `equal` or `oneOf` on
+  `read_group`, `sample_name`, `name` or `is_reverse`. It took `mapping_quality`
+  at or above a cutoff alone, as upstream's mapping quality cutoff does
 - The haplotypes a track stands for are its `count`, and a tube width reads them
   by `field: 'count'`, as bandage-core's grammar spells both, a field being the
   column of that name. They were `freq` and `frequency` through 5.x. A tube
@@ -92,10 +96,11 @@ headless rendering) are in its
 - The layout checks the spec and the host options, and throws one error listing
   each key or value they do not have at its path, as
   `tubes.stat takes one of "identity", "band", not "bands"`. A misspelt key used
-  to draw as its default, a read filter on an unknown field or without `gte`
-  placed no read, and a `value` of `"6"`, a `range` of `[6]` or a `domain` of
-  `[0, 0]` gave bounds of NaN. `readTubeMapSpec` and `tubeMapSpecOf` read a spec
-  for a host, and `readTubeMapHost` and `tubeMapHostOf` the host options
+  to draw as its default, a read filter on an unknown field or with an operator
+  it did not have placed no read, and a `value` of `"6"`, a `range` of `[6]` or
+  a `domain` of `[0, 0]` gave bounds of NaN. `readTubeMapSpec` and
+  `tubeMapSpecOf` read a spec for a host, and `readTubeMapHost` and
+  `tubeMapHostOf` the host options
 - A node may omit `seq`, as the nodes of a graph fetched with `removeSequences`
   do (`2a43357`)
 

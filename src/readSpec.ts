@@ -17,6 +17,21 @@ export const STEP_TYPES = [
 export const STATS = ['identity', 'band'] as const
 export type Stat = (typeof STATS)[number]
 
+export const BOUNDS = ['gte', 'gt', 'lte', 'lt'] as const
+export type Bound = (typeof BOUNDS)[number]
+
+export const READ_NUMBER_FIELDS = ['mapping_quality', 'score'] as const
+export type ReadNumberField = (typeof READ_NUMBER_FIELDS)[number]
+export const READ_TEXT_FIELDS = ['read_group', 'sample_name', 'name'] as const
+export type ReadTextField = (typeof READ_TEXT_FIELDS)[number]
+export const READ_FLAG_FIELDS = ['is_reverse'] as const
+export type ReadFlagField = (typeof READ_FLAG_FIELDS)[number]
+export const READ_FILTER_FIELDS = [
+  ...READ_NUMBER_FIELDS,
+  ...READ_TEXT_FIELDS,
+  ...READ_FLAG_FIELDS,
+] as const
+
 export const READ_FACET_FIELDS = ['read_group', 'sample_name'] as const
 export type ReadFacetField = (typeof READ_FACET_FIELDS)[number]
 export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample', 'walk'] as const
@@ -162,6 +177,22 @@ const where =
   (value, path, problems) =>
     (isPlain(value) && holds(value) ? then : otherwise)(value, path, problems)
 
+const both =
+  (first: Check, second: Check): Check =>
+  (value, path, problems) =>
+    [first(value, path, problems), second(value, path, problems)].every(Boolean)
+
+const stating =
+  (
+    keys: readonly string[],
+    wants: string,
+    enough: (stated: number) => boolean,
+  ): Check =>
+  (value, path, problems) =>
+    !isPlain(value) ||
+    enough(keys.filter(key => value[key] !== undefined).length) ||
+    refuse(problems, path, `takes ${wants}`)
+
 const statesValue = (width: Plain) => width.value !== undefined
 
 const byValue = shape({ value: pixels } satisfies Keyed<ByValue>, {
@@ -229,12 +260,55 @@ const step = shape(
   { required: ['type'] },
 )
 
-const predicate = shape(
-  {
-    field: oneOf(['mapping_quality']),
-    gte: amount,
-  } satisfies Keyed<ReadPredicate>,
-  { required: ['field', 'gte'] },
+const predicateField = oneOf(READ_FILTER_FIELDS)
+
+const MEMBERSHIPS = ['equal', 'oneOf']
+
+const bounded = both(
+  shape(
+    { field: predicateField, gte: amount, gt: amount, lte: amount, lt: amount },
+    { named: 'a predicate on a number' },
+  ),
+  stating(BOUNDS, `one or more of ${BOUNDS.join(', ')}`, stated => stated > 0),
+)
+
+const among = (member: Check, named: string) =>
+  both(
+    shape(
+      { field: predicateField, equal: member, oneOf: list(member) },
+      { named },
+    ),
+    stating(MEMBERSHIPS, 'equal or oneOf, one of them', stated => stated === 1),
+  )
+
+const untested: Check = () => true
+
+const fieldIn = (fields: readonly string[]) => (predicate: Plain) =>
+  fields.some(field => field === predicate.field)
+
+const predicate = where(
+  fieldIn(READ_NUMBER_FIELDS),
+  bounded,
+  where(
+    fieldIn(READ_TEXT_FIELDS),
+    among(orNull(text), 'a predicate on text'),
+    where(
+      fieldIn(READ_FLAG_FIELDS),
+      among(bool, 'a predicate on true or false'),
+      shape(
+        {
+          field: predicateField,
+          gte: untested,
+          gt: untested,
+          lte: untested,
+          lt: untested,
+          equal: untested,
+          oneOf: untested,
+        } satisfies Keyed<ReadPredicate>,
+        { required: ['field'] },
+      ),
+    ),
+  ),
 )
 
 const spec = shape({
