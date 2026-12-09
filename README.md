@@ -114,7 +114,7 @@ const layout = layoutTubeMap(
   and drawing engine
 - [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
 - [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): range-request reader
-  for `.gbz.db` databases, an older source of these graphs
+  for `.gbz.db` databases
 
 ## License
 
