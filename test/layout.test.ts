@@ -1394,6 +1394,25 @@ describe('layoutTubeMap', () => {
       )
     })
 
+    it('counts the reads of an unfaceted panel, not the bands that draw them', () => {
+      for (const spec of [
+        { reads: { stat: 'band' } },
+        { tubes: { stat: 'band' } },
+      ] as const) {
+        const banded = layoutTopology(nodes, tracks, reads, spec)!
+        const count = (placement: TubeMapSpec) =>
+          placeFacets(banded, placement).panels.map(panel => panel.readCount)
+        expect(placeTubeMap(banded).reads.length).not.toBe(5)
+        expect(count({})).toEqual([5])
+        expect(count(mappedAtLeast(10))).toEqual([4])
+        expect(count({ facet: { field: 'read_group' } })).toEqual([2, 2, 1])
+      }
+      const unread = layoutTopology(nodes, tracks, [], {
+        tubes: { stat: 'band' },
+      })!
+      expect(placeFacets(unread).panels[0]!.readCount).toBe(0)
+    })
+
     it('keeps read band ids unique across panels, and haplotype bands shared', () => {
       const banded = layoutTopology(nodes, tracks, reads, {
         tubes: { stat: 'band' },

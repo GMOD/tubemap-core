@@ -48,6 +48,8 @@ headless rendering) are in its
   (`b1536a8`)
 - `placeFacets` stacks one aligned panel per read group, read sample or PanSN
   haplotype sample (`084bc96`, `3fa63a5`), or per walk the spec's `walks` lifts
+- A panel's `readCount` is the reads placed in it, faceted or not; unfaceted, it
+  was the count of bands wherever a part drew bands
 - A panel draws each tube as wide as the unfaceted view does: whether the
   frequencies are vg's placeholders is judged over every haplotype of the
   topology, not over the panel's

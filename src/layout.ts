@@ -217,7 +217,10 @@ export interface TubeMapLayout {
    * shapes were made in
    */
   tracks: Track[]
-  /** The placed reads alone */
+  /**
+   * The placed reads alone. A part drawn with `stat: 'band'` puts its bands
+   * here instead, the haplotypes' before the reads or their bands
+   */
   reads: Track[]
   /**
    * `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG
@@ -880,12 +883,13 @@ export function placeFacets(
           ? facetWalks(topology, spec, host)
           : facetReads(topology, field, spec, host)
   if (subsets.length === 0) {
-    const layout = placeTubeMap(topology, spec, host)
+    const reads = selectReads(topology, readFilter(spec, host), undefined)
+    const layout = placeSubset(topology, topology.tracks, reads)
     return {
       panels: [
         {
           layout,
-          readCount: layout.reads.length,
+          readCount: reads.length,
           haplotypeCount: haplotypeCount(topology, topology.tracks),
           offsetY: 0,
         },

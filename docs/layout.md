@@ -16,7 +16,7 @@ Auto-generated from the TSDoc of `TubeMapLayout`'s members in [`src/layout.ts`](
 | `shapes` | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes), `corners` and `verticalRectangles` (inversions). Each shape has coordinates and its track's `id` |
 | `nodes` | The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order` and the `tracks` through each. Indexed from 1, with a hole at 0 |
 | `tracks` | The haplotype tracks and placed reads, each with its `path` and `width`. A shape's `id` matches its track's `id` |
-| `reads` | The placed reads alone |
+| `reads` | The placed reads alone. A part drawn with `stat: 'band'` puts its bands here instead, the haplotypes' before the reads or their bands |
 | `bounds` | `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG `viewBox` from it |
 | `nodeMap` | Node name to index in `nodes` |
 | `maxOrder` | The count of horizontal order slots |
