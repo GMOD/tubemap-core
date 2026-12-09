@@ -57,6 +57,12 @@ export type Part = 'tubes' | 'reads'
 export type ZeroAnchored = readonly [0, number]
 
 export interface LinearScale {
+  type: 'linear'
+  domain?: ZeroAnchored
+  range?: ZeroAnchored
+}
+
+export interface LinearEnds {
   type?: 'linear'
   domain: ZeroAnchored
   range: ZeroAnchored
@@ -67,12 +73,12 @@ export interface LinearScale {
 // scale, the default, log2 of the length in characters; by an identity scale,
 // Vega-Lite's length as the drawn value, a base per character at the host's
 // `charWidth`, so a label's letters sit over their bases; by a linear scale,
-// `domain[1]` bases to `range[1]` px, a character narrower; by a value, that
-// many px for every node.
+// `domain[1]` bases to `range[1]` px (unset, 100 bases a character), a
+// character narrower; by a value, that many px for every node.
 export type NodeWidth =
   | { field?: 'length'; scale?: { type?: 'log' } }
   | { field?: 'length'; scale: { type: 'identity' } }
-  | { field?: 'length'; scale: LinearScale }
+  | { field?: 'length'; scale: LinearScale | LinearEnds }
   | { value: number }
 
 // A haplotype tube's width. By a value, every tube that wide, frequencies
@@ -85,10 +91,7 @@ export type NodeWidth =
 export type TubeWidth =
   | { value: number }
   | { field: 'frequency'; scale?: { type?: 'log'; invalid?: number } }
-  | {
-      field: 'frequency'
-      scale: { type: 'linear'; domain?: ZeroAnchored; range?: ZeroAnchored }
-    }
+  | { field: 'frequency'; scale: LinearScale }
 
 // A read kept by every predicate draws
 export interface ReadPredicate {
@@ -318,16 +321,35 @@ interface LayoutConfig {
 
 export const TUBE_WIDTH = 15
 
-function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
-  if ('value' in width) {
-    return { by: 'value', px: width.value }
-  }
-  const scale = width.scale
-  return scale !== undefined && 'domain' in scale
-    ? { by: 'linear', basesPerPixel: scale.domain[1] / scale.range[1] }
-    : scale?.type === 'identity'
+export const LINEAR_BASES_PER_CHARACTER = 100
+
+interface NodeWidthScale {
+  type?: 'log' | 'identity' | 'linear'
+  domain?: ZeroAnchored
+  range?: ZeroAnchored
+}
+
+function scaledNodeSizing(
+  { type, domain, range }: NodeWidthScale,
+  charWidth: number,
+): NodeSizing {
+  return type === 'linear' ||
+    (type === undefined && (domain !== undefined || range !== undefined))
+    ? {
+        by: 'linear',
+        basesPerPixel:
+          (domain ?? [0, LINEAR_BASES_PER_CHARACTER])[1] /
+          (range ?? [0, DEFAULT_CHAR_WIDTH])[1],
+      }
+    : type === 'identity'
       ? { by: 'character', charWidth }
       : { by: 'log' }
+}
+
+function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
+  return 'value' in width
+    ? { by: 'value', px: width.value }
+    : scaledNodeSizing(width.scale ?? {}, charWidth)
 }
 
 function tubeSizing(width: TubeWidth): TubeSizing {

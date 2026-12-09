@@ -81,7 +81,9 @@ headless rendering) are in its
   `frequency` under a linear scale makes a walk standing for n haplotypes n
   tubes wide (`518f125`)
 - A linear `nodes.encoding.width` scale sets the bases to a px, where upstream's
-  `small` width fixes 100 bases a character (`b84047c`)
+  `small` width fixes 100 bases a character (`b84047c`). With neither end
+  stated, `{ scale: { type: 'linear' } }` as bandage-core spells it, it is 100
+  bases a character, where it drew at the log width
 - A node may omit `seq`, as the nodes of a graph fetched with `removeSequences`
   do (`2a43357`)
 

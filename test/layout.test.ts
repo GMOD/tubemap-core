@@ -548,7 +548,7 @@ describe('layoutTubeMap', () => {
 
   describe('small node widths', () => {
     const lengths = [1, 50, 149, 150, 500, 9000, 46000]
-    const widths = (basesPerPixel?: number) => {
+    const widthsBy = (width: NodeWidth) => {
       const layout = layoutTubeMap(
         lengths.map(sequenceLength => ({
           name: `${sequenceLength}`,
@@ -556,24 +556,16 @@ describe('layoutTubeMap', () => {
         })),
         [{ id: 0, sequence: lengths.map(String), sourceTrackID: 0 }],
         [],
-        {
-          nodes: {
-            encoding: {
-              width: {
-                scale: {
-                  type: 'linear',
-                  domain: [0, basesPerPixel ?? 100 / 8.401],
-                  range: [0, 1],
-                },
-              },
-            },
-          },
-        },
+        { nodes: { encoding: { width } } },
       )!
       return lengths.map(
         length => layout.nodes[layout.nodeMap.get(`${length}`)!]!.pixelWidth,
       )
     }
+    const widths = (basesPerPixel = 100 / 8.401) =>
+      widthsBy({
+        scale: { type: 'linear', domain: [0, basesPerPixel], range: [0, 1] },
+      })
 
     it('draws a character per 100 bases at 100 bases to a character', () => {
       expect(widths()).toEqual(
@@ -582,6 +574,19 @@ describe('layoutTubeMap', () => {
         ),
       )
       expect(widths()).toEqual([0, 0, 4, 4, 34, 748, 3856])
+    })
+
+    it('draws a linear width with neither end stated at 100 bases a character, and an end left out at its default', () => {
+      expect(widthsBy({ scale: { type: 'linear' } })).toEqual(widths())
+      expect(widthsBy({ scale: { type: 'linear', domain: [0, 100] } })).toEqual(
+        widths(),
+      )
+      expect(
+        widthsBy({ scale: { type: 'linear', range: [0, 8.401] } }),
+      ).toEqual(widths())
+      expect(widthsBy({ scale: { type: 'linear' } })).not.toEqual(
+        widthsBy({ scale: { type: 'log' } }),
+      )
     })
 
     it('draws domain bases to range px, a character narrower, and no node below the minimum width', () => {

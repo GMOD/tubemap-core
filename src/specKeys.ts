@@ -149,6 +149,11 @@ export const NODE_WIDTHS: readonly VariantDoc<NodeWidth>[] = [
       "A base per character, at the host's `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap draws",
   },
   {
+    spec: { scale: { type: 'linear' } },
+    description:
+      "Linear with neither end stated: 100 bases a character, as bandage-core's grammar spells a linear width",
+  },
+  {
     spec: { scale: { domain: [0, 100], range: [0, 1] } },
     description:
       'Linear: 100 bases to the px, less a character, and never below 0',

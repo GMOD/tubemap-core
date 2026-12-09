@@ -101,12 +101,13 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 
 ### Node widths
 
-`nodes.encoding.width` takes one of these; each may also state `field: "length"`, the only field.
+`nodes.encoding.width` takes one of these; each may also state `field: "length"`, the only field. A linear scale states `type: "linear"`, both `domain` and `range`, or all three, and an end left out beside the type keeps its default.
 
 | Value | Draws |
 | --- | --- |
 | `{"scale":{"type":"log"}}` | The default, also `{}`: log2 of the length, in characters, as bandage-core's grammar draws a tube map |
 | `{"scale":{"type":"identity"}}` | A base per character, at the host's `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap draws |
+| `{"scale":{"type":"linear"}}` | Linear with neither end stated: 100 bases a character, as bandage-core's grammar spells a linear width |
 | `{"scale":{"domain":[0,100],"range":[0,1]}}` | Linear: 100 bases to the px, less a character, and never below 0 |
 | `{"value":84}` | Every node 84 px |
 
