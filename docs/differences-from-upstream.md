@@ -37,6 +37,10 @@ headless rendering) are in its
 - Before banding, the layout turns walks stored back to front to match the
   reference, so reverse bands mark real inversions; MICB-KIR3DL1 goes from 97
   bands to 72 (`b38cd57`)
+- It turns them before ordering the nodes as well, so neither columns nor lanes
+  depend on which way the graph stores a haplotype. Upstream orders each walk as
+  stored: on MICB-KIR3DL1 seven haplotypes stored back to front drew stepping
+  right to left, apart from the seven that store the same walk forward
 - A walk is turned around when the last node it shares with the reference comes
   before the first on the reference walk, not when it visits most of its nodes
   in reverse, so a haplotype that spends most of the window inside an inversion
@@ -44,6 +48,8 @@ headless rendering) are in its
   walk goes from 53 reverse bands to 5 (`7de7785`)
 - A walk that visits the reference's nodes only one way keeps that direction, so
   a tandem copy that steps back past its start is not turned around
+- A walk the reference does not settle, sharing none of its nodes or as many
+  each way, starts at its lower-numbered end
 
 ### Topology, placement and facets
 

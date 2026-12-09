@@ -626,6 +626,10 @@ function arrangeTopology(
   state.nodeMap = generateNodeMap(state)
   generateTrackIndexSequences(state, state.tracks)
   generateTrackIndexSequences(state, state.reads)
+  const referenceVisits = firstVisits(state, state.tracks[0]!)
+  state.tracks = state.tracks.map((track, i) =>
+    i === 0 ? track : orientedLike(referenceVisits, track),
+  )
   generateNodeWidth(state)
 
   if (state.config.merge) {
@@ -3117,15 +3121,17 @@ function bandHaplotypes(
 }
 
 // A graph can store a walk in either orientation, so a haplotype can arrive
-// back to front relative to the reference. Banded that way, one allele splits
-// into a forward and a reverse band. A walk that visits the reference's nodes
-// only along it, or only against it, reads that way, so a tandem copy stepping
-// back past its start stays forward. One that does both is turned around when
-// the last node it shares with the reference comes earlier on the reference
-// than the first; a count of the nodes visited against the reference would
-// also turn around a forward walk that spends most of the window inside an
-// inversion. That count settles a walk that ends at the reference step it
-// started on.
+// back to front relative to the reference. Ordered that way, its nodes off the
+// reference take columns counted backwards, and banded that way, one allele
+// splits into a forward and a reverse band. A walk that visits the reference's
+// nodes only along it, or only against it, reads that way, so a tandem copy
+// stepping back past its start stays forward. One that does both is turned
+// around when the last node it shares with the reference comes earlier on the
+// reference than the first; a count of the nodes visited against the reference
+// would also turn around a forward walk that spends most of the window inside
+// an inversion. That count settles a walk that ends at the reference step it
+// started on, and a walk the reference does not settle starts at its
+// lower-numbered end.
 function orientedLike(refVisits: Int32Array, walk: Track): Track {
   const shared = walk.indexSequence.filter(
     visit => refVisits[Math.abs(visit)] !== 0,
@@ -3140,14 +3146,23 @@ function orientedLike(refVisits: Int32Array, walk: Track): Track {
     0,
   )
   const oneWay = Math.abs(agreement) === shared.length
-  const direction = progress === 0 || oneWay ? agreement : progress
-  return direction >= 0
-    ? walk
-    : {
-        ...walk,
-        sequence: walk.sequence.map(flip).reverse(),
-        indexSequence: walk.indexSequence.map(visit => -visit).reverse(),
-      }
+  const turned = {
+    ...walk,
+    sequence: walk.sequence.map(flip).reverse(),
+    indexSequence: walk.indexSequence.map(visit => -visit).reverse(),
+  }
+  const settled = progress === 0 || oneWay ? agreement : progress
+  const direction =
+    settled === 0
+      ? compareVisits(turned.indexSequence, walk.indexSequence)
+      : settled
+  return direction >= 0 ? walk : turned
+}
+
+// Lower node index first, then a forward visit before a reverse one
+function compareVisits(a: readonly number[], b: readonly number[]) {
+  const i = a.findIndex((visit, j) => visit !== b[j])
+  return i === -1 ? 0 : Math.abs(a[i]!) - Math.abs(b[i]!) || b[i]! - a[i]!
 }
 
 // The step of `ref` that first visits each node index, counted from 1 and

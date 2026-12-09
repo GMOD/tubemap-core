@@ -10,6 +10,7 @@ import {
   facetWalks,
   facetHoldsRead,
   facetReads,
+  flip,
   liftedWalkNames,
   getXCoordinateOfBaseWithinNode,
   layoutTopology,
@@ -27,6 +28,11 @@ import type {
   TubeMapSpec,
 } from '../src/layout.ts'
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
+
+const readGraph = (file: string) =>
+  JSON.parse(
+    readFileSync(new URL(`fixtures/${file}`, import.meta.url), 'utf8'),
+  ) as { nodes: InputNode[]; tracks: InputTrack[] }
 
 // A SNP bubble: the reference walks 1 2 4, the alternate 1 3 4.
 const nodes: InputNode[] = [
@@ -528,12 +534,7 @@ describe('layoutTubeMap', () => {
   // HPRC release 2.1 walk file. Placing them moves nodes off some orders, and
   // tracks change lane at those orders.
   it('leaves no order without a node, so a lane change there has an x', () => {
-    const { nodes, tracks } = JSON.parse(
-      readFileSync(
-        new URL('fixtures/lpa-str-empty-orders.json', import.meta.url),
-        'utf8',
-      ),
-    ) as { nodes: InputNode[]; tracks: InputTrack[] }
+    const { nodes, tracks } = readGraph('lpa-str-empty-orders.json')
     for (const width of [
       { scale: { type: 'identity' } },
       { scale: { type: 'log' } },
@@ -1015,15 +1016,20 @@ describe('layoutTubeMap', () => {
     ])
   })
 
-  // GRCh38 and 90 haplotypes through MICB to KIR3DL1, whose walks step back
-  // over tall stacks of lanes
+  // GRCh38 and 90 haplotypes through MICB to KIR3DL1, and three that repeat
+  // four of its nodes, stepping back over tall stacks of lanes
   it('gives a lane change right to left the room one left to right gets', () => {
-    const { nodes, tracks } = JSON.parse(
-      readFileSync(
-        new URL('fixtures/micb-kir3dl1.json', import.meta.url),
-        'utf8',
-      ),
-    ) as { nodes: InputNode[]; tracks: InputTrack[] }
+    const fixture = readGraph('micb-kir3dl1.json')
+    const { nodes } = fixture
+    const tracks = [
+      ...fixture.tracks,
+      ...fixture.tracks.slice(1, 4).map((track, i) => ({
+        ...track,
+        id: 900 + i,
+        name: `copy${i}`,
+        sequence: [...track.sequence.slice(0, 12), ...track.sequence.slice(9)],
+      })),
+    ]
     const layout = layoutTubeMap(nodes, tracks)!
     const left: number[] = []
     const right: number[] = []
@@ -1053,6 +1059,19 @@ describe('layoutTubeMap', () => {
     )
     expect(steps.filter(step => step.backward).length).toBeGreaterThan(0)
     expect(steps.filter(step => step.cramped)).toEqual([])
+  })
+
+  // Seven of the haplotypes through MICB to KIR3DL1 are stored back to front,
+  // and seven others are the same walk stored forward
+  it('draws a haplotype stored back to front as the same walk stored forward', () => {
+    const { nodes, tracks } = readGraph('micb-kir3dl1.json')
+    const forward = tracks.map(track =>
+      track.sequence[0]!.startsWith('-')
+        ? { ...track, sequence: track.sequence.map(flip).toReversed() }
+        : track,
+    )
+    expect(forward).not.toEqual(tracks)
+    expect(layoutTubeMap(nodes, tracks)).toEqual(layoutTubeMap(nodes, forward))
   })
 
   it('leaves out a haplotype that steps on no node', () => {

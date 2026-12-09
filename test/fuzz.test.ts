@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  flip,
   isBandId,
   layoutTopology,
   layoutTubeMap,
@@ -145,6 +146,17 @@ describe.each(seeds)('graph %i', seed => {
         drawing(laidOut()),
       )
       expect(graph).toEqual(before)
+    })
+
+    it('lays out the same whichever way the graph stores a haplotype', () => {
+      const turned = tracks.map((track, i) =>
+        i === 0
+          ? track
+          : { ...track, sequence: track.sequence.map(flip).toReversed() },
+      )
+      expect(drawing(layoutTubeMap(nodes, turned, reads, spec)!)).toEqual(
+        drawing(laidOut()),
+      )
     })
 
     it('lays out as placing its topology does', () => {
