@@ -6,7 +6,7 @@
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
-import { unreadInput } from './readInputs.ts'
+import { BAND_ID_BASE, unreadInput } from './readInputs.ts'
 import { BOUNDS, tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
 
 import type {
@@ -2917,7 +2917,6 @@ function generateSVGShapesFromPath(state: LayoutState): void {
 // Synthetic-track ids live above this base so they don't collide with real
 // track ids and so click/hover handlers can show count info instead of the
 // per-read info dialog.
-const BAND_ID_BASE = 1_000_000_000
 export const isBandId = (id: number) => id >= BAND_ID_BASE
 
 // Build one synthetic read per (srcSigned → dstSigned) edge in `source`
@@ -3335,7 +3334,7 @@ function generateTurnaround(
   const stem = Math.min(MIN_BEND_WIDTH, trackWidth)
   const yTop = Math.min(yStart, yEnd)
   const yBottom = Math.max(yStart, yEnd)
-  // The incoming/outgoing stubs run from the node's edge out to the apex. The
+  // The incoming/outgoing stubs run from where the track turns out to the apex. The
   // one-pixel asymmetry between the two directions is carried over verbatim
   // from the original pair of functions.
   const stubNear = dir === 1 ? x : apex - 1

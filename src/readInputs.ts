@@ -37,6 +37,9 @@ function sizesOfTrack(track: InputTrack): Stated[] {
   ]
 }
 
+// Band ids start here, so a band is told from any track or read by its id
+export const BAND_ID_BASE = 1_000_000_000
+
 const isUnsized = ({ value, required = false }: Stated) =>
   value === undefined ? required : !(isNumber(value) && value >= 0)
 
@@ -49,9 +52,12 @@ export function unreadInput(
     ...nodes.flatMap(sizesOfNode),
     ...tracks.flatMap(sizesOfTrack),
   ].find(isUnsized)
+  const banded = tracks.find(track => track.id >= BAND_ID_BASE)
   return unmigrated
     ? `Track ${unmigrated.name ?? unmigrated.id} states freq, which is count since 6.0: the haplotypes a track stands for`
     : unsized
       ? `${unsized.owner} states ${unsized.field} ${shown(unsized.value)}, where it takes a number of 0 or more`
-      : undefined
+      : banded
+        ? `Track ${banded.name ?? banded.id} states id ${banded.id}, where ids from ${BAND_ID_BASE.toLocaleString('en-US')} up name bands`
+        : undefined
 }

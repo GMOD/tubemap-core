@@ -903,12 +903,34 @@ describe('layoutTubeMap', () => {
       expect(layout.shapes.rectangles.filter(r => r.id === 10)).toHaveLength(1)
     })
 
-    it('draws a read by its own bases whatever its id', () => {
-      const xs = (id: number) =>
-        layoutTubeMap(chain, reference, [read(id, ['2'], 2, 12)])!
-          .shapes.rectangles.filter(r => r.id === id)
-          .map(r => [r.xStart, r.xEnd])
-      expect(xs(1_000_000_010)).toEqual(xs(10))
+    it('refuses a read whose id names a band', () => {
+      expect(() =>
+        layoutTubeMap(chain, reference, [read(1_000_000_010, ['2'], 2, 12)]),
+      ).toThrow(
+        'Track 1000000010 states id 1000000010, where ids from 1,000,000,000 up name bands',
+      )
+    })
+
+    // Three reads that turn back at node 2's right end, the middle one ending
+    // in the 4 px past that edge
+    it('stacks the turns at a node 10 px apart, however far past the edge a read ends', () => {
+      const layout = layoutTubeMap(
+        chain,
+        reference,
+        [5, 0, 5].map((cover, i) => read(10 + i, ['2', '-2'], 2 + i, cover)),
+        { nodes: { encoding: { width: { value: 84 } } } },
+      )!
+      const two = layout.nodes[layout.nodeMap.get('2')!]!
+      const ends = layout.shapes.rectangles
+        .filter(r => r.id === 11)
+        .map(r => r.xEnd)
+      expect(Math.max(...ends)).toBeGreaterThan(two.x + two.pixelWidth)
+      const stems = layout.shapes.verticalRectangles
+        .filter(r => r.xStart > two.x + two.pixelWidth + 5)
+        .map(r => r.xStart)
+        .toSorted((a, b) => a - b)
+      expect(stems).toHaveLength(3)
+      expect(stems.slice(1).map((x, i) => x - stems[i]!)).toEqual([10, 10])
     })
   })
 
