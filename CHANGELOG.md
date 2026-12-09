@@ -1,3 +1,18 @@
+## [5.0.1](https://github.com/GMOD/tubemap-core/compare/v5.0.0...v5.0.1) (2026-12-09)
+
+### Documentation
+
+- Docs/layout.md's table of what layoutTubeMap returns is generated from the TSDoc of TubeMapLayout's members, through @jbrowse/autogen/api-tables' memberRows, so TypeScript moves to the 7.1 release candidate, 7.1.1-rc, whose API it reads, exempt from the release-age quarantine with its native binaries. Each field has its own row, where maxOrder and trackForRuler, and banded and bandMeta, shared one ([8546f79](https://github.com/GMOD/tubemap-core/commit/8546f792c2be4f5aec7f4fd0a41d3b6a17134d4f))
+- Docs/differences-from-upstream.md links the viewer's own differences page, at docs/ in GMOD/pantubemap, where it named a doc/ path that does not exist ([76c61e0](https://github.com/GMOD/tubemap-core/commit/76c61e0906ee498958ae72a8921663cafd7eead4))
+
+### Other Changes
+
+- Name pantubemap at github.com/GMOD/pantubemap, where it moved from cmdcolin/pantubemap ([6cfef62](https://github.com/GMOD/tubemap-core/commit/6cfef62ea13231466bd5689575cd4d74795bf4c6))
+- @jbrowse/autogen moves to 1.2.3 ([b2def1c](https://github.com/GMOD/tubemap-core/commit/b2def1cae90a807153caf4acbc986ceecf93445a))
+- @jbrowse/autogen moves to 2.0.0, whose generators read TypeScript 7.1 ([9d06af5](https://github.com/GMOD/tubemap-core/commit/9d06af5daf681640fe440bf9302141f94b659cb8))
+- A turned node's sequence keeps its case and IUPAC codes, where every base but an upper-case A, C, G or T became N; a panel draws each tube as wide as the unfaceted view, where the placeholder-frequency rule was judged over the panel's own haplotypes; an unnamed haplotype is no longer taken for the ruler's track when no track carries a ruler, which kept it out of the sample facet; a haplotype that steps on no node is left out, where the layout failed on undefined; band labels group digits as en-US whatever the machine's locale; a node outline reaches its node's extent when a value width draws it narrower than a character ([ea79d89](https://github.com/GMOD/tubemap-core/commit/ea79d89754e1ed7c527848a87c244798c8b55945))
+- A lane change right to left widens the gap it crosses, where its rise went to the gap left of the column it lands in and a tall step back was left as little as 40 px: 17 of 105 such steps in the bundled graphs were cramped, by up to 80 px on MICB-KIR3DL1 ([523ec75](https://github.com/GMOD/tubemap-core/commit/523ec754fc7fec5e57e687935fa18e620f44202e))
+
 ## [5.0.0](https://github.com/GMOD/tubemap-core/compare/v4.0.0...v5.0.0) (2026-12-07)
 
 ### Features
