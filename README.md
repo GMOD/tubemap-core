@@ -87,6 +87,8 @@ const layout = layoutTubeMap(
 - Track 0 is the reference; `-name` is a reverse visit
 - A node without `seq` needs `sequenceLength`
 - Every part of the spec is optional; an unset part draws as its default
+- The layout throws on a key or value the spec does not have, naming its path;
+  `readTubeMapSpec` returns the problems as a list
 
 ## Docs
 

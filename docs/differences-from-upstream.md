@@ -84,6 +84,13 @@ headless rendering) are in its
   `small` width fixes 100 bases a character (`b84047c`). With neither end
   stated, `{ scale: { type: 'linear' } }` as bandage-core spells it, it is 100
   bases a character, where it drew at the log width
+- The layout checks the spec and the host options, and throws one error listing
+  each key or value they do not have at its path, as
+  `tubes.stat takes one of "identity", "band", not "bands"`. A misspelt key used
+  to draw as its default, a read filter on an unknown field or without `gte`
+  placed no read, and a `value` of `"6"`, a `range` of `[6]` or a `domain` of
+  `[0, 0]` gave bounds of NaN. `readTubeMapSpec` and `tubeMapSpecOf` read a spec
+  for a host, and `readTubeMapHost` and `tubeMapHostOf` the host options
 - A node may omit `seq`, as the nodes of a graph fetched with `removeSequences`
   do (`2a43357`)
 

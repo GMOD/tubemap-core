@@ -70,10 +70,10 @@ function spec() {
       ),
     ]),
     '### Node widths',
-    '`nodes.encoding.width` takes one of these; each may also state `field: "length"`, the only field. A linear scale states `type: "linear"`, both `domain` and `range`, or all three, and an end left out beside the type keeps its default.',
+    '`nodes.encoding.width` takes one of these; each but the `value` may also state `field: "length"`, the only field. A linear scale states `type: "linear"`, both `domain` and `range`, or all three, and an end left out beside the type keeps its default.',
     variantTable(NODE_WIDTHS),
     '### Tube widths',
-    '`tubes.encoding.strokeWidth` takes one of these.',
+    '`tubes.encoding.strokeWidth` takes one of these. `domain` and `range` belong to a linear scale, and `invalid` to a log one.',
     variantTable(TUBE_WIDTHS),
   ].join('\n\n')
 }

@@ -6,7 +6,9 @@
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
+import { tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
 
+import type { FacetField, ReadFacetField, Stat } from './readSpec.ts'
 import type {
   HaplotypeShare,
   ImageBounds,
@@ -45,10 +47,6 @@ export interface ColorableTrack {
 // and (-B→-A) band together. A fold is graph-fold's, which a host runs on the
 // graph before it reaches this layout, so it is no step here.
 export type TubeMapStep = { type: 'merge' } | { type: 'unstrand' }
-
-// ggplot2's stat: each walk or read as itself, or one band per edge, as thick
-// as the walks or reads taking it
-export type Stat = 'identity' | 'band'
 
 // A part's tracks: the haplotype tubes, or the reads
 export type Part = 'tubes' | 'reads'
@@ -98,12 +96,6 @@ export interface ReadPredicate {
   field: 'mapping_quality'
   gte: number
 }
-
-export const READ_FACET_FIELDS = ['read_group', 'sample_name'] as const
-export type ReadFacetField = (typeof READ_FACET_FIELDS)[number]
-// A read field, the sample in the haplotypes' PanSN names, or the lifted walk
-export const FACET_FIELDS = [...READ_FACET_FIELDS, 'sample', 'walk'] as const
-export type FacetField = (typeof FACET_FIELDS)[number]
 
 // A lifted walk, as bandage-core's grammar names one; liftedWalkNames resolves
 // the name
@@ -498,6 +490,8 @@ export function layoutTopology(
   spec: TubeMapSpec = {},
   host: TopologyHost = {},
 ): TubeMapTopology | undefined {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   const topology = arrangeTopology(
     inputNodes,
     inputTracks,
@@ -527,6 +521,8 @@ export function placeTubeMap(
   spec: Pick<TubeMapSpec, 'reads'> = {},
   host: PlacementHost = {},
 ): TubeMapLayout {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   return placeSubset(
     topology,
     selectTracks(topology, host.panel),
@@ -767,6 +763,8 @@ export function facetReads(
   spec: Pick<TubeMapSpec, 'reads'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<ReadFacet>[] {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   return sortedGroups(
     selectReads(topology, readFilter(spec, host), undefined),
     read => read[field] ?? null,
@@ -787,6 +785,8 @@ export function facetSamples(
   spec: Pick<TubeMapSpec, 'reads'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<SampleFacet>[] {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   const kept = references(topology)
   const samples = sortedGroups(
     topology.tracks.filter(track => !kept.has(track)),
@@ -843,6 +843,8 @@ export function facetWalks(
   spec: Pick<TubeMapSpec, 'reads' | 'walks'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<WalkFacet>[] {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   const { walks } = liftedWalkNames(
     (spec.walks ?? []).map(walk => walk.name),
     topology.tracks.flatMap(track =>
@@ -900,6 +902,8 @@ export function placeFacets(
   spec: Pick<TubeMapSpec, 'reads' | 'facet' | 'walks'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetedLayout {
+  tubeMapSpecOf(spec)
+  tubeMapHostOf(host)
   const field = spec.facet?.field
   const subsets: FacetSubset[] =
     field === undefined

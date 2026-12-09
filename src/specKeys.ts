@@ -4,7 +4,6 @@
 // and each example is typed, so one the layout cannot read fails too.
 import {
   DEFAULT_CHAR_WIDTH,
-  FACET_FIELDS,
   type NodeWidth,
   type PlacementHost,
   type TopologyHost,
@@ -12,6 +11,7 @@ import {
   type TubeMapSpec,
   type TubeWidth,
 } from './layout.ts'
+import { FACET_FIELDS, STATS, STEP_TYPES } from './readSpec.ts'
 
 import type { InputNode, InputTrack } from './types.ts'
 
@@ -36,7 +36,7 @@ type Part<K extends keyof TubeMapSpec> = NonNullable<TubeMapSpec[K]>
 const words = (values: readonly unknown[]) =>
   values.map(value => `\`${String(value)}\``).join(', ')
 
-const STATS = '`identity`, `band`'
+const STAT_WORDS = words(STATS)
 
 export const SPEC_PARTS: {
   transform: PartDoc<'type'>
@@ -54,7 +54,7 @@ export const SPEC_PARTS: {
       "The steps run over the graph before layout, in order; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.",
     keys: {
       type: {
-        takes: '`merge`, `unstrand`',
+        takes: words(STEP_TYPES),
         default: 'required',
         description:
           '`merge` joins each chain of nodes with no branch between; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together',
@@ -76,7 +76,7 @@ export const SPEC_PARTS: {
       'The haplotypes. Banded haplotypes leave the reference its own lane, as wide as one haplotype: `invalid` px under a log width, where the bands draw its frequency.',
     keys: {
       stat: {
-        takes: STATS,
+        takes: STAT_WORDS,
         default: '`identity`',
         description:
           'One tube per haplotype, or every haplotype but the reference as bands, one per edge',
@@ -98,7 +98,7 @@ export const SPEC_PARTS: {
         description: 'Lay out the reads',
       },
       stat: {
-        takes: STATS,
+        takes: STAT_WORDS,
         default: '`identity`',
         description:
           'One tube per read, or one band per edge as thick as the reads taking it',
