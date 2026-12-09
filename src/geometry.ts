@@ -42,41 +42,33 @@ const MAX_SPREAD = 0.8
 // thick across as its width times the cosine of its slope, which on a steep
 // lane change is a hairline; with its outer edge turning late and its inner
 // edge early, its steep stretch keeps its width, or as much as the gap allows.
-// Spreads add up across a group, each curve's bottom edge the next one's top,
-// so a group of more than five that keeps its order spreads no more in all
-// than its widest curve would alone, and flows as one bundle rather than
-// shearing; one that changes order keeps sequenceTubeMap's 0.4 in all, so
-// its curves do not all cross at one x. The reference takes what it needs
-// first, so its line stays legible where a wide tube shares its gap.
+// A shallow curve needs none. The reference takes what it needs first, so its
+// line stays legible where a wide tube shares its gap. Groups of more than five
+// keep at least sequenceTubeMap's 0.4 in all, which stops their curves
+// crossing at one x.
 function spreads(
   group: readonly TrackCurve[],
   groupSpan: number,
   gapWidth: number,
 ) {
   const span = Math.min(groupSpan, gapWidth)
-  const large = group.length > 5
-  const keepsOrder = group.every(
-    (c, i) => i === 0 || c.yEnd >= group[i - 1]!.yEnd,
-  )
-  const floor = large && !keepsOrder ? 0.4 / group.length : 0
+  if (span === 0) {
+    return group.map(() => 0)
+  }
+  const floor = group.length > 5 ? 0.4 / group.length : 0
   const wanted = group.map(c => {
     const rise = Math.abs(c.yEnd - c.yStart)
-    return span === 0
-      ? 0
-      : Math.max(
-          floor,
-          ((rise / Math.hypot(rise, span)) *
-            Math.min(c.width, MAX_SPREAD * STEEP_SHARE * span)) /
-            (STEEP_SHARE * span),
-        )
+    const across =
+      (rise / Math.hypot(rise, span)) *
+      Math.min(c.width, MAX_SPREAD * STEEP_SHARE * span)
+    return Math.max(floor, across / (STEEP_SHARE * span))
   })
-  const most = large && keepsOrder ? Math.max(0, ...wanted) : MAX_SPREAD
   const sum = (pick: (c: TrackCurve) => boolean) =>
     wanted.reduce((total, w, i) => total + (pick(group[i]!) ? w : 0), 0)
   const reference = sum(c => c.reference === true)
   const others = sum(c => c.reference !== true)
-  const referenceScale = reference > most ? most / reference : 1
-  const room = most - reference * referenceScale
+  const referenceScale = reference > MAX_SPREAD ? MAX_SPREAD / reference : 1
+  const room = MAX_SPREAD - reference * referenceScale
   const othersScale = others > room ? room / others : 1
   return wanted.map(
     (w, i) => w * (group[i]!.reference ? referenceScale : othersScale),
