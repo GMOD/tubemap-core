@@ -559,6 +559,86 @@ describe('layoutTubeMap', () => {
     stacked(layoutTubeMap(bubble, alleles, [], { tubes: { stat: 'band' } })!)
   })
 
+  describe('reads sharing a row of a node', () => {
+    const chain: InputNode[] = [
+      { name: '1', seq: 'ACGTACGTAC' },
+      { name: '2', seq: 'ACGTACGTACGTACGTACGT' },
+      { name: '3', seq: 'ACGTACGTAC' },
+    ]
+    const reference: InputTrack[] = [
+      { id: 0, name: 'ref', sequence: ['1', '2', '3'], sourceTrackID: 0 },
+    ]
+    const read = (
+      id: number,
+      sequence: string[],
+      firstNodeOffset: number,
+      finalNodeCoverLength: number,
+    ): InputTrack => ({
+      id,
+      type: 'read',
+      sequence,
+      sourceTrackID: 1,
+      firstNodeOffset,
+      finalNodeCoverLength,
+    })
+    // each read's y on the 20 bp node 2
+    const rows = (reads: InputTrack[]) => {
+      const layout = layoutTubeMap(chain, reference, reads)!
+      const two = layout.nodeMap.get('2')
+      return layout.reads
+        .toSorted((a, b) => a.id - b.id)
+        .map(r => r.path.find(segment => segment.node === two)!.y)
+    }
+
+    it('shares one between a read ending on the left and one starting clear of it', () => {
+      const [ends, starts] = rows([
+        read(10, ['1', '2'], 2, 4),
+        read(11, ['2', '3'], 10, 5),
+      ])
+      expect(starts).toBe(ends)
+    })
+
+    it('keeps a read that ends on a reverse visit off the row of one starting under it', () => {
+      // bases 16 to 19 of node 2, which the read enters from its right end
+      const [ends, starts] = rows([
+        read(10, ['1', '-2'], 2, 4),
+        read(11, ['2', '3'], 10, 5),
+      ])
+      expect(starts).not.toBe(ends)
+    })
+
+    it('keeps a read that starts on a reverse visit off the row of one ending under it', () => {
+      // bases 0 to 9 of node 2, which the read leaves by its left end
+      const [ends, starts] = rows([
+        read(10, ['1', '2'], 2, 4),
+        read(11, ['-2', '3'], 10, 5),
+      ])
+      expect(starts).not.toBe(ends)
+    })
+
+    it('shares one between reverse visits that cover opposite ends', () => {
+      const [ends, starts] = rows([
+        read(10, ['1', '-2'], 2, 4),
+        read(11, ['-2', '3'], 10, 5),
+      ])
+      expect(starts).toBe(ends)
+    })
+
+    it('keeps a read inside the node two bases right and three bases left of its neighbours', () => {
+      const beside = (inside: InputTrack) =>
+        new Set(
+          rows([
+            read(10, ['1', '2'], 2, 4),
+            read(11, ['2', '3'], 14, 5),
+            inside,
+          ]),
+        ).size
+      expect(beside(read(12, ['2'], 6, 11))).toBe(1)
+      expect(beside(read(12, ['2'], 5, 11))).toBe(2)
+      expect(beside(read(12, ['2'], 6, 12))).toBe(2)
+    })
+  })
+
   it('turns a node the reference walks backwards around, reads and all', () => {
     const line: InputNode[] = [
       { name: '1', seq: 'AAAA' },

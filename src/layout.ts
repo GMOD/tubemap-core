@@ -1304,11 +1304,11 @@ function placeReadSet(
   incomingReads = incomingKeys.map(k => k.entry)
 
   let currentY = startY
-  const occupiedUntil = new Map<number, number>()
-  incomingReads.forEach(readElement => {
-    const read = state.reads[readElement[0]]!
-    read.path[readElement[1]]!.y = currentY
-    setOccupiedUntil(occupiedUntil, read, readElement[1], currentY, node)
+  const incomingAt = new Map<number, Span>()
+  incomingReads.forEach(([readID, pathIdx]) => {
+    const read = state.reads[readID]!
+    read.path[pathIdx]!.y = currentY
+    incomingAt.set(currentY, forwardStrandSpan(read, pathIdx, node))
     currentY += read.width
   })
   let maxY = currentY
@@ -1317,39 +1317,41 @@ function placeReadSet(
     compareReadOutgoingSegmentsByGoingTo(state, a, b),
   )
 
-  const occupiedFrom = new Map<number, number>()
+  const outgoingAt = new Map<number, Span>()
   currentY = startY
-  outgoingReads.forEach(readElement => {
-    const read = state.reads[readElement[0]]!
-    const firstNodeOffset = read.firstNodeOffset ?? 0
-    read.path[readElement[1]]!.y = currentY
-    occupiedFrom.set(currentY, firstNodeOffset)
-    // a read that starts the base after an incoming one ends shares its lane,
-    // which lets bands through a 1 bp node share one
-    const occUntil = occupiedUntil.get(currentY)
-    if (occUntil === undefined || occUntil + 1 <= firstNodeOffset) {
+  outgoingReads.forEach(([readID, pathIdx]) => {
+    const read = state.reads[readID]!
+    const span = forwardStrandSpan(read, pathIdx, node)
+    read.path[pathIdx]!.y = currentY
+    outgoingAt.set(currentY, span)
+    // an incoming read shares its row with one a base or more clear of it,
+    // which lets the bands either side of a 1 bp node share one
+    const incoming = incomingAt.get(currentY)
+    if (incoming === undefined || basesBetween(incoming, span) >= 1) {
       currentY += read.width
       maxY = Math.max(maxY, currentY)
     } else {
       // otherwise push down incoming reads to make place for outgoing Read
-      occupiedUntil.set(currentY, 0)
-      incomingReads.forEach(incReadElementIndices => {
-        const incRead = state.reads[incReadElementIndices[0]]!
-        const incReadPathElement = incRead.path[incReadElementIndices[1]]!
-        if (
-          incReadPathElement.y !== undefined &&
-          incReadPathElement.y >= currentY
-        ) {
-          incReadPathElement.y += read.width
-          setOccupiedUntil(
-            occupiedUntil,
-            incRead,
-            incReadElementIndices[1],
-            incReadPathElement.y,
-            node,
-          )
-        }
+      const moved = incomingReads.flatMap(([id, idx]) => {
+        const pushed = state.reads[id]!
+        const segment = pushed.path[idx]!
+        return segment.y !== undefined && segment.y >= currentY
+          ? [
+              {
+                segment,
+                y: segment.y,
+                held: forwardStrandSpan(pushed, idx, node),
+              },
+            ]
+          : []
       })
+      for (const { y } of moved) {
+        incomingAt.delete(y)
+      }
+      for (const { segment, y, held } of moved) {
+        segment.y = y + read.width
+        incomingAt.set(segment.y, held)
+      }
       currentY += read.width
       maxY += read.width
     }
@@ -1357,19 +1359,24 @@ function placeReadSet(
 
   internalReads.sort((a, b) => compareInternalReads(state, a, b))
 
+  // sorted by start, so the last placed in a row stands for those before it
+  const internalAt = new Map<number, Span>()
   internalReads.forEach(readIdx => {
-    const currentRead = state.reads[readIdx]!
-    const firstNodeOffset = currentRead.firstNodeOffset ?? 0
-    const finalNodeCoverLength = currentRead.finalNodeCoverLength ?? 0
+    const read = state.reads[readIdx]!
+    const span = forwardStrandSpan(read, 0, node)
+    const fits = (y: number) =>
+      [incomingAt.get(y), outgoingAt.get(y), internalAt.get(y)].every(
+        other =>
+          other === undefined ||
+          span.start - other.end >= 2 ||
+          other.start - span.end >= 3,
+      )
     currentY = startY
-    while (
-      firstNodeOffset < (occupiedUntil.get(currentY) ?? -Infinity) + 2 ||
-      finalNodeCoverLength > (occupiedFrom.get(currentY) ?? Infinity) - 3
-    ) {
-      currentY += currentRead.width
+    while (!fits(currentY)) {
+      currentY += read.width
     }
-    currentRead.path[0]!.y = currentY
-    occupiedUntil.set(currentY, finalNodeCoverLength)
+    read.path[0]!.y = currentY
+    internalAt.set(currentY, span)
     maxY = Math.max(maxY, currentY)
   })
 
@@ -1401,20 +1408,24 @@ function compareIncomingReadKeys(
   return a.y - b.y
 }
 
-// keeps track of where reads end within nodes
-function setOccupiedUntil(
-  map: Map<number, number>,
-  read: Track,
-  pathIndex: number,
-  y: number,
-  node: Node,
-): void {
-  map.set(
-    y,
+interface Span {
+  start: number
+  end: number
+}
+
+function forwardStrandSpan(read: Track, pathIndex: number, node: Node): Span {
+  const from = pathIndex === 0 ? (read.firstNodeOffset ?? 0) : 0
+  const to =
     pathIndex === read.path.length - 1
       ? (read.finalNodeCoverLength ?? 0)
-      : node.sequenceLength,
-  )
+      : node.sequenceLength
+  return read.path[pathIndex]!.isForward
+    ? { start: from, end: to }
+    : { start: node.sequenceLength - to, end: node.sequenceLength - from }
+}
+
+function basesBetween(a: Span, b: Span) {
+  return Math.max(b.start - a.end, a.start - b.end)
 }
 
 interface ElementWithoutNode {
