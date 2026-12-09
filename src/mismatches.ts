@@ -38,9 +38,13 @@ export function readMismatches(layout: TubeMapLayout): ReadMismatch[] {
     entries.forEach((entry, i) => {
       const nodeIndex = nodeMap.get(forward(entry.nodeName))
       const node = nodeIndex === undefined ? undefined : nodes[nodeIndex]
-      const pathIndex = read.path.findIndex(
-        (s, j) => j >= from && s.node === nodeIndex,
-      )
+      let pathIndex = from
+      while (
+        pathIndex < read.path.length &&
+        read.path[pathIndex]!.node !== nodeIndex
+      ) {
+        pathIndex += 1
+      }
       const segment = read.path[pathIndex]
       if (node === undefined || segment?.y === undefined) {
         return

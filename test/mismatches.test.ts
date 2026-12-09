@@ -98,6 +98,41 @@ describe('readMismatches', () => {
     expect(sub!.y).toBe(visits[1]!.y)
   })
 
+  it('walks a read’s path once however many nodes carry an edit', () => {
+    const chain: InputNode[] = Array.from({ length: 200 }, (_, i) => ({
+      name: `n${i}`,
+      seq: 'ACGT',
+    }))
+    const sequence = chain.map(node => node.name)
+    const layout = layoutTubeMap(
+      chain,
+      [{ id: 0, sequence, sourceTrackID: 0 }],
+      [
+        {
+          id: 1,
+          type: 'read',
+          sequence,
+          sourceTrackID: 1,
+          finalNodeCoverLength: 4,
+          sequenceNew: sequence.map(nodeName => ({
+            nodeName,
+            mismatches: [{ type: 'substitution', pos: 1, seq: 'T' }],
+          })),
+        },
+      ],
+    )!
+    const read = layout.reads[0]!
+    let looks = 0
+    read.path = new Proxy(read.path, {
+      get(path, key, receiver) {
+        looks += typeof key === 'string' && /^\d+$/.test(key) ? 1 : 0
+        return Reflect.get(path, key, receiver)
+      },
+    })
+    expect(readMismatches(layout)).toHaveLength(200)
+    expect(looks).toBeLessThan(4 * read.path.length)
+  })
+
   it('places every brca1 read edit inside its node', () => {
     const fixture = JSON.parse(
       readFileSync(new URL('fixtures/brca1.json', import.meta.url), 'utf8'),
