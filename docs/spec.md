@@ -198,20 +198,20 @@ The words the two share, with one meaning:
 | `{"walks":[{"name":"HG002#1"}]}`                                                                   | reads | reads        | The lifted walks, each by its name or the start of its PanSN name                                                                                                        |
 | `{"facet":{"field":"walk"}}`                                                                       | reads | reads        | A panel per lifted walk                                                                                                                                                  |
 | `{"facet":{"field":"sample"}}`                                                                     | reads | reads        | A panel per sample                                                                                                                                                       |
+| `{"$schema":"https://example.org/tube-map-spec.schema.json"}`                                      | reads | reads        | The URL of a JSON Schema for an editor, which each reader carries and does not read                                                                                      |
 
 The words that are this layout's own:
 
-| Spec                                                                                                | Here  | bandage-core | What it says                                                            |
-| --------------------------------------------------------------------------------------------------- | ----- | ------------ | ----------------------------------------------------------------------- |
-| `{"reads":{"show":true,"stat":"band","filter":[{"field":"mapping_quality","gte":20}]}}`             | reads | refused      | The reads, which bandage-core hands this layout unfiltered              |
-| `{"tubes":{"stat":"band"}}`                                                                         | reads | refused      | The haplotypes as bands, one per edge                                   |
-| `{"facet":{"field":"read_group"}}`                                                                  | reads | refused      | A panel per read group                                                  |
-| `{"facet":{"field":"sample_name"}}`                                                                 | reads | refused      | A panel per read sample                                                 |
-| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"log","invalid":10}}}}}`      | reads | refused      | The px of a tube with no count                                          |
-| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","domain":[0,2]}}}}}` | reads | refused      | The haplotypes a linear scale's `range` end stands for                  |
-| `{"nodes":{"encoding":{"width":{"scale":{"domain":[0,100],"range":[0,1]}}}}}`                       | reads | refused      | The bases and px a linear node width's ends state                       |
-| `{"nodes":{"encoding":{"width":{"value":84}}}}`                                                     | reads | refused      | Every node 84 px                                                        |
-| `{"$schema":"https://example.org/tube-map-spec.schema.json"}`                                       | reads | refused      | A JSON Schema for an editor, which bandage-core's reader has no key for |
+| Spec                                                                                                | Here  | bandage-core | What it says                                               |
+| --------------------------------------------------------------------------------------------------- | ----- | ------------ | ---------------------------------------------------------- |
+| `{"reads":{"show":true,"stat":"band","filter":[{"field":"mapping_quality","gte":20}]}}`             | reads | refused      | The reads, which bandage-core hands this layout unfiltered |
+| `{"tubes":{"stat":"band"}}`                                                                         | reads | refused      | The haplotypes as bands, one per edge                      |
+| `{"facet":{"field":"read_group"}}`                                                                  | reads | refused      | A panel per read group                                     |
+| `{"facet":{"field":"sample_name"}}`                                                                 | reads | refused      | A panel per read sample                                    |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"log","invalid":10}}}}}`      | reads | refused      | The px of a tube with no count                             |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","domain":[0,2]}}}}}` | reads | refused      | The haplotypes a linear scale's `range` end stands for     |
+| `{"nodes":{"encoding":{"width":{"scale":{"domain":[0,100],"range":[0,1]}}}}}`                       | reads | refused      | The bases and px a linear node width's ends state          |
+| `{"nodes":{"encoding":{"width":{"value":84}}}}`                                                     | reads | refused      | Every node 84 px                                           |
 
 bandage-core's words this layout refuses, the first two with a hint and the rest
 as no key of the part:
