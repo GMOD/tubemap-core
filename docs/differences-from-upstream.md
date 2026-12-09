@@ -84,8 +84,8 @@ headless rendering) are in its
   `lte` and `lt` on `mapping_quality` or `score`, and `equal` or `oneOf` on
   `read_group`, `sample_name`, `name` or `is_reverse`. It took `mapping_quality`
   at or above a cutoff alone, as upstream's mapping quality cutoff does
-- A spec may carry `$schema`, the grammar's version, which the layout does not
-  read
+- A spec may carry `$schema`, which points an editor at a JSON Schema for it and
+  which the layout does not read
 - The haplotypes a track stands for are its `count`, and a tube width reads them
   by `field: 'count'`, as bandage-core's grammar spells both, a field being the
   column of that name. They were `freq` and `frequency` through 5.x. A tube

@@ -88,12 +88,12 @@ describe('a spec the layout documents reads clean', () => {
   })
 
   it('reads a spec that carries $schema, and lays it out as the spec without it', () => {
-    const versioned: TubeMapSpec = {
-      $schema: 'https://example.org/graph-grammar/v1.json',
+    const schemed: TubeMapSpec = {
+      $schema: 'https://example.org/tube-map-spec.schema.json',
       ...EVERY_PART_SPEC,
     }
-    expect(problemsOf(versioned)).toEqual([])
-    expect(laidOut(versioned)).toEqual(laidOut(EVERY_PART_SPEC))
+    expect(problemsOf(schemed)).toEqual([])
+    expect(laidOut(schemed)).toEqual(laidOut(EVERY_PART_SPEC))
     expect(problemsOf({ $schema: 1 })).toEqual([
       '$schema takes a string, not 1',
     ])

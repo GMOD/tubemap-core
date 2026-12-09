@@ -57,7 +57,7 @@ export const SPEC_KEYS: Record<
     takes: 'text',
     default: 'none',
     description:
-      "The grammar's version, which bandage-core's graph grammar defines; carried for a host or a file to state, and not read by the layout",
+      'The URL of a JSON Schema for the spec, which an editor reads to check and complete it as it is written; the layout carries the key and does not read it',
   },
 }
 

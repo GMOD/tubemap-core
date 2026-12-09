@@ -84,7 +84,7 @@ The keys beside the parts.
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `$schema` | text | none | The grammar's version, which bandage-core's graph grammar defines; carried for a host or a file to state, and not read by the layout |
+| `$schema` | text | none | The URL of a JSON Schema for the spec, which an editor reads to check and complete it as it is written; the layout carries the key and does not read it |
 
 ### `transform`
 
