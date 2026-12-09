@@ -96,8 +96,8 @@ export type NodeWidth =
 // `range[1]` px (unset, 15 px a haplotype), so widths compare as counts.
 export type TubeWidth =
   | { value: number }
-  | { field: 'count'; scale?: { type?: 'log'; invalid?: number } }
-  | { field: 'count'; scale: LinearScale }
+  | { field?: 'count'; scale?: { type?: 'log'; invalid?: number } }
+  | { field?: 'count'; scale: LinearScale }
 
 type AtLeastOne<T> = { [K in keyof T]: Pick<T, K> & Partial<T> }[keyof T]
 

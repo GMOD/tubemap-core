@@ -151,13 +151,14 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 
 ### Tube widths
 
-`tubes.encoding.strokeWidth` takes one of these. `domain` and `range` belong to a linear scale, and `invalid` to a log one.
+`tubes.encoding.strokeWidth` takes one of these; each but the `value` may leave out `field: "count"`, the only field, and `{}` is the default. `domain` and `range` belong to a linear scale, and `invalid` to a log one.
 
 | Value | Draws |
 | --- | --- |
 | `{"field":"count"}` | The default, a log scale: sequenceTubeMap's (ln n + 1) × 4 px, and `invalid` px (15 unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders |
 | `{"field":"count","scale":{"type":"log","invalid":10}}` | The log scale, with 10 px for a tube with no count |
 | `{"field":"count","scale":{"type":"linear","domain":[0,1],"range":[0,15]}}` | Linear: `domain[1]` haplotypes to `range[1]` px, unset 15 px a haplotype, so widths compare as counts |
+| `{"scale":{"type":"linear"}}` | A scale stated alone is by `count`: here linear at its unset ends |
 | `{"value":6}` | Every tube 6 px, counts unread |
 
 ### Read predicates

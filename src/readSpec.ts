@@ -239,16 +239,13 @@ const tubeScale = where(
 const tubeWidth = where(
   statesValue,
   byValue,
-  shape(
-    {
-      field: oneOf(['count'], {
-        frequency:
-          'the field is count since 6.0, as the track field it reads is, which was freq',
-      }),
-      scale: tubeScale,
-    } satisfies Keyed<Exclude<TubeWidth, ByValue>>,
-    { required: ['field'] },
-  ),
+  shape({
+    field: oneOf(['count'], {
+      frequency:
+        'the field is count since 6.0, as the track field it reads is, which was freq',
+    }),
+    scale: tubeScale,
+  } satisfies Keyed<Exclude<TubeWidth, ByValue>>),
 )
 
 const step = shape(

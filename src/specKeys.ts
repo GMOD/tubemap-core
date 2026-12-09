@@ -200,6 +200,11 @@ export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
     },
     description: `Linear: \`domain[1]\` haplotypes to \`range[1]\` px, unset ${TUBE_WIDTH} px a haplotype, so widths compare as counts`,
   },
+  {
+    spec: { scale: { type: 'linear' } },
+    description:
+      'A scale stated alone is by `count`: here linear at its unset ends',
+  },
   { spec: { value: 6 }, description: 'Every tube 6 px, counts unread' },
 ]
 

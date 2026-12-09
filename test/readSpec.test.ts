@@ -227,7 +227,6 @@ describe('a misspelt key or value is named at its path', () => {
       nodeWidth({ value: 84, scale: { type: 'log' } }),
       'nodes.encoding.width.scale is no key here: a width by value takes value',
     ],
-    [tubeWidth({}), 'tubes.encoding.strokeWidth.field is required'],
     [
       tubeWidth({ field: 'count', scale: { type: 'sqrt' } }),
       'tubes.encoding.strokeWidth.scale.type takes one of "log", "linear", not "sqrt"',
@@ -440,7 +439,6 @@ describe("bandage-core's spellings of a tube map", () => {
     [
       tubeWidth({ scale: { type: 'linear', range: [6] } }),
       'tubes.encoding.strokeWidth.scale.range takes 0 then a number of 0 or more, not [6]',
-      'tubes.encoding.strokeWidth.field is required',
     ],
     [
       { tubes: { sort: 'route', arrows: { show: false } } },
@@ -467,6 +465,35 @@ describe("bandage-core's spellings of a tube map", () => {
     ],
   ])('refuses %j', (spec, ...problems) => {
     expect(problemsOf(spec)).toEqual(problems)
+  })
+})
+
+describe('a tube width that states only its scale', () => {
+  it('is by count, as one that states the field is', () => {
+    const linear = laidOut(tubesAs({ scale: { type: 'linear' } }))
+    const log = laidOut(tubesAs({ scale: { type: 'log', invalid: 10 } }))
+    expect(linear).toEqual(
+      laidOut(tubesAs({ field: 'count', scale: { type: 'linear' } })),
+    )
+    expect(log).toEqual(
+      laidOut(tubesAs({ field: 'count', scale: { type: 'log', invalid: 10 } })),
+    )
+    expect(linear).not.toEqual(laidOut())
+    expect(log).not.toEqual(laidOut())
+  })
+
+  it('is the default where it states nothing', () => {
+    expect(problemsOf(tubeWidth({}))).toEqual([])
+    expect(laidOut(tubesAs({}))).toEqual(laidOut())
+    expect(laidOut(tubesAs({ scale: {} }))).toEqual(laidOut())
+  })
+
+  it('is refused a field it does not have', () => {
+    expect(
+      problemsOf(tubeWidth({ field: 'depth', scale: { type: 'linear' } })),
+    ).toEqual([
+      'tubes.encoding.strokeWidth.field takes one of "count", not "depth"',
+    ])
   })
 })
 
