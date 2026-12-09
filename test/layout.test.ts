@@ -1934,6 +1934,114 @@ describe('layoutTubeMap', () => {
       expect(alone['haplotype 1 3']).toBeGreaterThan(whole['haplotype 1 3']!)
     })
 
+    describe('a reference walk that stands for five haplotypes', () => {
+      const deduplicated: InputTrack[] = [
+        { name: 'ref', freq: 5, sequence: ['1', '2', '4'] },
+        { name: 'HG1#1#chr1', sequence: ['1', '3', '4'] },
+        { name: 'HG2#1#chr1', sequence: ['1', '3', '4'] },
+      ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
+      const topology = layoutTopology(nodes, deduplicated, reads, {
+        tubes: {
+          stat: 'band',
+          encoding: {
+            strokeWidth: { field: 'frequency', scale: { type: 'linear' } },
+          },
+        },
+      })!
+      const labels = (layout: TubeMapLayout) =>
+        [...layout.bandMeta.values()].map(meta => meta.label)
+      const laneWidth = (layout: TubeMapLayout) =>
+        layout.tracks.find(track => track.name === 'ref')!.width
+      const facets = (field: 'sample' | 'walk') =>
+        placeFacets(topology, {
+          facet: { field },
+          walks: [{ name: 'HG1#1#chr1' }, { name: 'HG2#1#chr1' }],
+        }).panels
+
+      it('draws the reference as one haplotype and its four duplicates as bands', () => {
+        const layout = placeTubeMap(topology)
+        expect(laneWidth(layout)).toBe(15)
+        const underLog = (tubes: TubeMapSpec['tubes']) =>
+          laneWidth(layoutTubeMap(nodes, deduplicated, [], { tubes })!)
+        expect(underLog({})).toBe(10)
+        expect(underLog({ stat: 'band' })).toBe(15)
+        expect(
+          underLog({
+            stat: 'band',
+            encoding: {
+              strokeWidth: { field: 'frequency', scale: { invalid: 9 } },
+            },
+          }),
+        ).toBe(9)
+        expect(layout.banded.tubes?.total).toBe(6)
+        expect(labels(layout)).toEqual([
+          '2 haplotypes (33%): Node 1 → Node 3',
+          '2 haplotypes (33%): Node 3 → Node 4',
+          '4 haplotypes (67%): Node 1 → Node 2',
+          '4 haplotypes (67%): Node 2 → Node 4',
+        ])
+      })
+
+      it('bands the duplicates in no panel that holds some of the haplotypes', () => {
+        const panels = facets('sample')
+        expect(panels.map(panel => panel.layout.banded.tubes?.total)).toEqual([
+          1,
+          1,
+          undefined,
+        ])
+        expect(panels.map(panel => labels(panel.layout))).toEqual([
+          [
+            '1 haplotype (100%): Node 1 → Node 3',
+            '1 haplotype (100%): Node 3 → Node 4',
+          ],
+          [
+            '1 haplotype (100%): Node 1 → Node 3',
+            '1 haplotype (100%): Node 3 → Node 4',
+          ],
+          [],
+        ])
+        expect(panels.map(panel => laneWidth(panel.layout))).toEqual([
+          15, 15, 15,
+        ])
+      })
+
+      it('names one band by each id across the panels of a facet', () => {
+        for (const field of ['sample', 'walk'] as const) {
+          const named = new Map<number, Set<string>>()
+          for (const { layout } of facets(field)) {
+            for (const [id, { label }] of layout.bandMeta) {
+              named.set(id, (named.get(id) ?? new Set()).add(label))
+            }
+          }
+          expect(named.size).toBeGreaterThan(0)
+          expect([...named.values()].every(of => of.size === 1)).toBe(true)
+        }
+      })
+    })
+
+    it('runs haplotype band ids on into a reads panel that bands a second reference', () => {
+      const tworefs: InputTrack[] = [
+        { name: 'first', sequence: ['1', '2', '4'] },
+        { name: 'ruler', sequence: ['1', '2', '4'], indexOfFirstBase: 1 },
+        { name: 'HG1#1#chr1', sequence: ['1', '3', '4'] },
+        { name: 'HG2#1#chr1', sequence: ['1', '3', '4'] },
+      ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
+      const { panels } = placeFacets(
+        layoutTopology(nodes, tworefs, reads, { tubes: { stat: 'band' } })!,
+        {
+          facet: { field: 'walk' },
+          walks: [{ name: 'HG1#1#chr1' }, { name: 'HG2#1#chr1' }],
+        },
+      )
+      const [one, two, readsPanel] = panels.map(panel => [
+        ...panel.layout.bandMeta.keys(),
+      ])
+      expect(one!.length).toBeGreaterThan(0)
+      expect(two).toEqual(one)
+      expect(readsPanel!.length).toBeGreaterThan(0)
+      expect(readsPanel!.filter(id => one!.includes(id))).toEqual([])
+    })
+
     it('stacks the reads under the banded haplotypes without overlapping a node', () => {
       for (const layout of [layered(), layered('band')]) {
         const placedNodes = layout.nodes.filter(n => n.order >= 0)

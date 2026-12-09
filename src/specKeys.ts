@@ -73,7 +73,7 @@ export const SPEC_PARTS: {
   },
   tubes: {
     description:
-      'The haplotypes. Banded haplotypes leave the reference its own lane.',
+      'The haplotypes. Banded haplotypes leave the reference its own lane, as wide as one haplotype: `invalid` px under a log width, where the bands draw its frequency.',
     keys: {
       stat: {
         takes: STATS,

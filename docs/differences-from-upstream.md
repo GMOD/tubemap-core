@@ -26,6 +26,12 @@ headless rendering) are in its
 - The layout bands haplotypes too, leaving the reference in its lane (`e62f4dc`)
 - Banding counts each deduplicated walk `freq` times, so 240 walks standing for
   464 haplotypes label as 464 (`b02c141`)
+- The reference of banded haplotypes draws as one haplotype whatever its `freq`:
+  as wide as a tube with no frequency under a log width, the bands drawing its
+  frequency, and one haplotype's width under a linear one. The haplotypes that
+  share its walk draw as bands along it where every haplotype is placed. They
+  used to widen the reference lane as well, and to band in every sample panel
+  and reads panel, as 80% of a sample they were no part of
 - Each haplotype band holds its share of the banded haplotypes, counting a walk
   once however often it crosses the edge (`d028e1e`, `364804b`)
 - Before banding, the layout turns walks stored back to front to match the
@@ -48,6 +54,10 @@ headless rendering) are in its
   (`b1536a8`)
 - `placeFacets` stacks one aligned panel per read group, read sample or PanSN
   haplotype sample (`084bc96`, `3fa63a5`), or per walk the spec's `walks` lifts
+- Band ids run on from one panel of a stack to the next, so one id names one
+  band, but for the haplotype bands of panels that hold every haplotype, which
+  are the same bands under the same ids. A walk facet's reads panel used to
+  start its haplotype bands again from the first id
 - A panel's `readCount` is the reads placed in it, faceted or not; unfaceted, it
   was the count of bands wherever a part drew bands
 - A panel draws each tube as wide as the unfaceted view does: whether the

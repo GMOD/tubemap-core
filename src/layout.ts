@@ -868,8 +868,8 @@ export const FACET_GAP = 40
 // Place the topology once per facet and stack the placements top to bottom,
 // the first where an unfaceted placement would draw. Every panel takes the
 // topology's x, so the panels line up in x. Band ids run on from one panel to
-// the next where panels band different tracks: the reads under a read facet,
-// the haplotypes under a sample facet, whose bands then take their share of
+// the next, so one id names one band, but panels that hold every haplotype
+// share their haplotype bands' ids. A sample panel's bands take their share of
 // the panel's haplotypes. Without `facet`, or with nothing to split, this is
 // one panel of placeTubeMap's layout.
 export function placeFacets(
@@ -901,20 +901,20 @@ export function placeFacets(
       bounds: layout.bounds,
     }
   }
-  const banded: Part = field === 'sample' ? 'tubes' : 'reads'
-  let nextBandId: number | undefined
+  let nextBandId = BAND_ID_BASE
+  let everyHaplotypeBandId: number | undefined
   let bottom = 0
   const panels = subsets.map(({ facet, tracks, reads }, i) => {
-    const layout = placeSubset(
-      topology,
-      tracks,
-      reads,
-      nextBandId === undefined ? undefined : { [banded]: nextBandId },
-    )
+    const tubes =
+      tracks.length === topology.tracks.length
+        ? (everyHaplotypeBandId ??= nextBandId)
+        : nextBandId
+    const layout = placeSubset(topology, tracks, reads, {
+      tubes,
+      ...(tubes < nextBandId && { reads: nextBandId }),
+    })
     for (const id of layout.bandMeta.keys()) {
-      if (nextBandId === undefined || id >= nextBandId) {
-        nextBandId = id + 1
-      }
+      nextBandId = Math.max(nextBandId, id + 1)
     }
     const offsetY =
       i === 0 ? 0 : bottom + FACET_GAP + FACET_LABEL_HEIGHT - layout.bounds.minY
@@ -968,15 +968,20 @@ function place(
   // generateLaneAssignment see the tracks.
   const { stats, unstrand } = state.config
   const haplotypeBandIdBase = bandIdBase.tubes ?? BAND_ID_BASE
+  const reference = stats.tubes === 'band' ? laneReference(state) : undefined
   const haplotypeBands =
-    stats.tubes === 'band'
-      ? bandHaplotypes(state, haplotypeBandIdBase, busiest.tubes)
-      : undefined
-  if (haplotypeBands !== undefined) {
-    state.tracks = [haplotypeBands.ref]
+    reference === undefined
+      ? undefined
+      : bandHaplotypes(state, reference, {
+          firstId: haplotypeBandIdBase,
+          busiestElsewhere: busiest.tubes,
+          duplicates: tracks.length === topology.tracks.length,
+        })
+  if (reference !== undefined && haplotypeBands !== undefined) {
+    state.tracks = [reference]
   }
 
-  calculateTrackWidth(state, topology.tracks)
+  calculateTrackWidth(state, topology.tracks, reference)
   generateLaneAssignment(state)
   // also places the nodes that only filtered-out reads visit
   generateReadOnlyNodeAttributes(state)
@@ -2627,6 +2632,7 @@ function logTubeWidth(track: TopologyTrack, invalid: number) {
 function calculateTrackWidth(
   state: LayoutState,
   topologyTracks: readonly TopologyTrack[],
+  bandedReference: Track | undefined,
 ): void {
   const sizing = state.config.tubeWidth
   if (sizing.by === 'log') {
@@ -2634,19 +2640,22 @@ function calculateTrackWidth(
       track => logTubeWidth(track, sizing.invalid) === NARROW_WIDTH,
     )
     for (const track of state.tracks) {
+      // the bands draw a banded reference's frequency
       track.width =
-        placeholders && track.freq !== undefined
+        track === bandedReference || (placeholders && track.freq !== undefined)
           ? sizing.invalid
           : logTubeWidth(track, sizing.invalid)
     }
   } else {
     for (const track of state.tracks) {
+      const haplotypes =
+        track === bandedReference ? 1 : Math.max(1, Math.round(track.freq ?? 1))
       track.width =
         track.type === 'read'
           ? NARROW_WIDTH
           : sizing.by === 'value'
             ? sizing.px
-            : Math.max(1, Math.round(track.freq ?? 1)) * sizing.pxPerHaplotype
+            : haplotypes * sizing.pxPerHaplotype
     }
   }
 }
@@ -2974,26 +2983,37 @@ function buildBands(
   return { bands: synthetic, total, busiest: maxEdgeCount }
 }
 
+function laneReference(state: LayoutState): Track {
+  const ruler =
+    state.trackForRuler === undefined
+      ? undefined
+      : state.tracks.find(track => track.name === state.trackForRuler)
+  return ruler ?? state.tracks[0]!
+}
+
 // Band every haplotype but the reference, which keeps its lane and the ruler.
 // Undefined when no alternate crosses an edge: a haplotype that stays on one
 // node makes no band, and its node would get no y from the read overlay.
 function bandHaplotypes(
   state: LayoutState,
-  firstId: number,
-  busiestElsewhere: number | undefined,
+  ref: Track,
+  {
+    firstId,
+    busiestElsewhere,
+    duplicates,
+  }: {
+    firstId: number
+    busiestElsewhere: number | undefined
+    duplicates: boolean
+  },
 ) {
-  const rulerIndex =
-    state.trackForRuler === undefined
-      ? -1
-      : state.tracks.findIndex(t => t.name === state.trackForRuler)
-  const refIndex = rulerIndex === -1 ? 0 : rulerIndex
-  const ref = state.tracks[refIndex]!
   // A deduplicated reference walk also stands for the haplotypes identical to
-  // it through the window; those belong in the bands, not the reference lane.
-  const refDuplicates = (ref.freq ?? 1) - 1
+  // it through the window; where every haplotype is placed, those belong in
+  // the bands, not the reference lane.
+  const refDuplicates = duplicates ? (ref.freq ?? 1) - 1 : 0
   const refVisits = firstVisits(state, ref)
   const altHaplotypes = state.tracks
-    .filter((_, i) => i !== refIndex)
+    .filter(track => track !== ref)
     .map(walk => orientedLike(refVisits, walk))
   if (refDuplicates > 0) {
     altHaplotypes.push({ ...ref, freq: refDuplicates })
@@ -3008,7 +3028,7 @@ function bandHaplotypes(
     firstId,
     busiestElsewhere,
   )
-  return banding.bands.length > 0 ? { ref, ...banding } : undefined
+  return banding.bands.length > 0 ? banding : undefined
 }
 
 // A graph can store a walk in either orientation, so a haplotype can arrive
