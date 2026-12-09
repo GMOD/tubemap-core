@@ -320,7 +320,8 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   isCompletelyReverse: {
     takes: '`true`, `false`',
     default: 'none',
-    description: 'Carried through for the host; the layout does not read it',
+    description:
+      'Carried through for the host, and flipped on a haplotype the layout turns to run with the reference',
   },
   sequenceNew: {
     takes: 'a list of `{ nodeName, mismatches }`',

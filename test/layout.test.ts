@@ -11,6 +11,7 @@ import {
   facetHoldsRead,
   facetReads,
   flip,
+  forward,
   liftedWalkNames,
   getXCoordinateOfBaseWithinNode,
   layoutTopology,
@@ -1016,18 +1017,25 @@ describe('layoutTubeMap', () => {
     ])
   })
 
-  // GRCh38 and 90 haplotypes through MICB to KIR3DL1, and three that repeat
-  // four of its nodes, stepping back over tall stacks of lanes
+  // GRCh38 and 90 haplotypes through MICB to KIR3DL1, and a copy of each
+  // distinct forward walk that steps back over six of its nodes, across tall
+  // stacks of lanes
   it('gives a lane change right to left the room one left to right gets', () => {
     const fixture = readGraph('micb-kir3dl1.json')
     const { nodes } = fixture
+    const distinct = new Map(
+      fixture.tracks
+        .slice(1)
+        .filter(track => !track.sequence[0]!.startsWith('-'))
+        .map(track => [track.sequence.join(' '), track]),
+    )
     const tracks = [
       ...fixture.tracks,
-      ...fixture.tracks.slice(1, 4).map((track, i) => ({
+      ...[...distinct.values()].map((track, i) => ({
         ...track,
         id: 900 + i,
         name: `copy${i}`,
-        sequence: [...track.sequence.slice(0, 12), ...track.sequence.slice(9)],
+        sequence: [...track.sequence.slice(0, 9), ...track.sequence.slice(3)],
       })),
     ]
     const layout = layoutTubeMap(nodes, tracks)!
@@ -1057,21 +1065,80 @@ describe('layoutTubeMap', () => {
           : []
       }),
     )
-    expect(steps.filter(step => step.backward).length).toBeGreaterThan(0)
+    expect(steps.filter(step => step.backward).length).toBeGreaterThan(5)
     expect(steps.filter(step => step.cramped)).toEqual([])
   })
 
-  // Seven of the haplotypes through MICB to KIR3DL1 are stored back to front,
-  // and seven others are the same walk stored forward
-  it('draws a haplotype stored back to front as the same walk stored forward', () => {
+  // Ten of the haplotypes through MICB to KIR3DL1 are stored back to front,
+  // each the same walk as others stored forward
+  it('draws a haplotype stored back to front as the same walk stored forward, and marks it reverse', () => {
     const { nodes, tracks } = readGraph('micb-kir3dl1.json')
     const forward = tracks.map(track =>
       track.sequence[0]!.startsWith('-')
-        ? { ...track, sequence: track.sequence.map(flip).toReversed() }
+        ? {
+            ...track,
+            sequence: track.sequence.map(flip).toReversed(),
+            isCompletelyReverse: track.isCompletelyReverse !== true,
+          }
         : track,
     )
     expect(forward).not.toEqual(tracks)
     expect(layoutTubeMap(nodes, tracks)).toEqual(layoutTubeMap(nodes, forward))
+  })
+
+  describe('turning a haplotype stored back to front', () => {
+    const line = (names: string[]): InputNode[] =>
+      names.map(name => ({ name, seq: 'ACGTACGT' }))
+    const walk = (id: number, sequence: string[], start?: number) => ({
+      id,
+      name: `w${id}`,
+      sequence,
+      sourceTrackID: 0,
+      ...(start === undefined ? {} : { indexOfFirstBase: start }),
+    })
+    const turnedOver = (layout: TubeMapLayout) =>
+      layout.tracks.filter(t => t.isCompletelyReverse === true).map(t => t.id)
+
+    it('keeps the ruler as stored when it is not the first track', () => {
+      const layout = layoutTubeMap(line(['1', '2', '3', '4']), [
+        walk(0, ['1', '2', '3', '4']),
+        walk(1, ['-4', '-2', '-1'], 100),
+      ])!
+      const ruler = layout.tracks.find(t => t.id === 1)!
+      expect(ruler.sequence.map(forward)).toEqual(['4', '2', '1'])
+      expect(turnedOver(layout)).toEqual([])
+    })
+
+    it('settles a walk off the reference by the haplotypes that share its nodes', () => {
+      const layout = layoutTubeMap(
+        line(['1', '3', '10', '11']),
+        [
+          walk(0, ['1', '3']),
+          walk(1, ['1', '11', '10', '3']),
+          walk(2, ['1', '11', '10', '3']),
+          walk(3, ['11', '10']),
+        ],
+        [],
+        { tubes: { stat: 'band' } },
+      )!
+      expect(turnedOver(layout)).toEqual([])
+      expect(layout.banded.tubes?.reverse).toBe(false)
+      expect(
+        [...layout.bandMeta.values()]
+          .map(m => m.label)
+          .filter(l => l.includes('Node 11 → Node 10')),
+      ).toEqual(['3 haplotypes (100%): Node 11 → Node 10'])
+    })
+
+    it('follows a reference that visits a node twice along the copy the walk is on', () => {
+      const layout = layoutTubeMap(line(['1', '2', '3', '4', '5']), [
+        walk(0, ['1', '5', '2', '4', '5', '3']),
+        walk(1, ['2', '-4', '5']),
+      ])!
+      const hap = layout.tracks.find(t => t.id === 1)!
+      expect(hap.sequence.map(forward)).toEqual(['2', '4', '5'])
+      expect(turnedOver(layout)).toEqual([])
+    })
   })
 
   it('leaves out a haplotype that steps on no node', () => {

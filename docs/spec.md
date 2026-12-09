@@ -274,7 +274,7 @@ A haplotype or a read; the read fields are those vg extracts.
 | `hidden` | `true`, `false` | `false` | Leave the haplotype out of the layout |
 | `sourceTrackID` | a whole number | required | The file it came from; reads stack by it, and the first haplotype's, track 0's, is the reference |
 | `indexOfFirstBase` | a whole number | none | The coordinate of its first base, which makes it the ruler's track |
-| `isCompletelyReverse` | `true`, `false` | none | Carried through for the host; the layout does not read it |
+| `isCompletelyReverse` | `true`, `false` | none | Carried through for the host, and flipped on a haplotype the layout turns to run with the reference |
 | `sequenceNew` | a list of `{ nodeName, mismatches }` | none | A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out |
 | `firstNodeOffset` | bases | `0` | Where a read starts in its first node |
 | `finalNodeCoverLength` | bases | `0` | How far a read covers its last node |

@@ -155,10 +155,21 @@ describe.each(seeds)('graph %i', seed => {
       const turned = tracks.map((track, i) =>
         i === 0
           ? track
-          : { ...track, sequence: track.sequence.map(flip).toReversed() },
+          : {
+              ...track,
+              sequence: track.sequence.map(flip).toReversed(),
+              isCompletelyReverse: true,
+            },
       )
-      expect(drawing(layoutTubeMap(nodes, turned, reads, spec)!)).toEqual(
-        drawing(laidOut()),
+      const storedReverse = (layout: TubeMapLayout) => ({
+        ...drawing(layout),
+        tracks: layout.tracks.map(track => ({
+          ...track,
+          isCompletelyReverse: track.isCompletelyReverse === true,
+        })),
+      })
+      expect(storedReverse(layoutTubeMap(nodes, turned, reads, spec)!)).toEqual(
+        storedReverse(laidOut()),
       )
     })
 

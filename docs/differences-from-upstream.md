@@ -39,17 +39,24 @@ headless rendering) are in its
   bands to 72 (`b38cd57`)
 - It turns them before ordering the nodes as well, so neither columns nor lanes
   depend on which way the graph stores a haplotype. Upstream orders each walk as
-  stored: on MICB-KIR3DL1 seven haplotypes stored back to front drew stepping
-  right to left, apart from the seven that store the same walk forward
+  stored: on MICB-KIR3DL1 ten haplotypes stored back to front drew stepping
+  right to left, apart from the forward copies of the same two walks. A turned
+  haplotype has `isCompletelyReverse` flipped, and the ruler track, whose
+  coordinates follow its stored order, is never turned
 - A walk is turned around when the last node it shares with the reference comes
   before the first on the reference walk, not when it visits most of its nodes
   in reverse, so a haplotype that spends most of the window inside an inversion
   keeps its flanks forward; at an HPRC chr16 inversion breakpoint the commonest
-  walk goes from 53 reverse bands to 5 (`7de7785`)
+  walk goes from 53 reverse bands to 5 (`7de7785`). Where the reference visits a
+  node twice, each shared node counts at the reference's visit nearest the one
+  before
 - A walk that visits the reference's nodes only one way keeps that direction, so
-  a tandem copy that steps back past its start is not turned around
-- A walk the reference does not settle, sharing none of its nodes or as many
-  each way, starts at its lower-numbered end
+  a tandem copy that steps back past its start is not turned around. One that
+  ends where it started on the reference reads the way it walks more bases, as
+  `@gmod/gfa-tabix` reads a chain's departures
+- A walk that shares no node with the reference, such as a contig inside an
+  insertion, reads the way the haplotypes settled before it walk its nodes, and
+  failing those starts at its lower-numbered end
 
 ### Topology, placement and facets
 
