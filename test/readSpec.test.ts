@@ -158,6 +158,26 @@ describe('a spec the layout documents reads clean', () => {
   })
 })
 
+describe("docs/spec.md's table of the tube-map dialect", () => {
+  const rows = [
+    ...(
+      readFileSync('docs/spec.md', 'utf8').split(
+        '## The tube-map dialect',
+      )[1] ?? ''
+    )
+      .split(/\n## /)[0]!
+      .matchAll(/^\| `(\{.*?\})` +\| (reads|refused)/gm),
+  ].map(([, json = '', here = '']) => ({ json, here }))
+
+  it('has a row for each word it places', () => {
+    expect(rows.length).toBeGreaterThanOrEqual(25)
+  })
+
+  it.each(rows)('$here $json', ({ json, here }) => {
+    expect(problemsOf(JSON.parse(json)).length === 0).toBe(here === 'reads')
+  })
+})
+
 describe('a misspelt key or value is named at its path', () => {
   const misspelt: readonly (readonly [object, ...string[]])[] = [
     [

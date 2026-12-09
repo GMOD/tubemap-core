@@ -4,6 +4,8 @@ Every key `layoutTubeMap`, `layoutTopology`, `placeTubeMap` and `placeFacets`
 take:
 
 - [The spec](#the-spec), how the map draws, as a grammar of graphics
+- [The tube-map dialect](#the-tube-map-dialect), which of these words
+  bandage-core's graph grammar shares
 - [The host options](#host-options), what a host measures or its user picks for
   the moment, beside the spec
 - [The inputs](#inputs), the nodes, haplotypes and reads to lay out
@@ -21,13 +23,13 @@ show the same descriptions.
 
 ## The spec
 
-The spec is a `TubeMapSpec`, spelt as bandage-core's
-[graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md)
-spells it, so GraphGenomeViewer, panbandage, pantubemap and ggtubemap share one
-set of words. Every part is optional, and an unset part draws as its default.
-`layoutTopology` reads `transform`, `nodes`, `tubes`, `reads.show` and
-`reads.stat`, the parts `topologySpec(spec)` returns for a host to key a cache
-on; placement reads `reads.filter` and `facet`.
+The spec is a `TubeMapSpec`, the tube-map dialect of bandage-core's
+[graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md);
+[The tube-map dialect](#the-tube-map-dialect) lists the words the two share and
+the words that are each one's own. Every part is optional, and an unset part
+draws as its default. `layoutTopology` reads `transform`, `nodes`, `tubes`,
+`reads.show` and `reads.stat`, the parts `topologySpec(spec)` returns for a host
+to key a cache on; placement reads `reads.filter` and `facet`.
 
 The layout checks the spec and the host options it is given. `layoutTubeMap`,
 `layoutTopology`, `placeTubeMap`, `placeFacets`, `facetReads`, `facetSamples`
@@ -174,6 +176,56 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 | `{"field":"sample_name","equal":null}` | The reads that state no sample |
 <!-- prettier-ignore-end -->
 <!-- end generated: spec -->
+
+## The tube-map dialect
+
+`TubeMapSpec` is the tube-map dialect of the
+[graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md)
+that bandage-core owns and reads with `readGraphSpec`. bandage-core draws a tube
+map by writing its own spec as this one, so a host that draws through
+bandage-core states bandage-core's words, and a host that calls this layout
+states the words below. Each row was read by both readers.
+
+The words the two share, with one meaning:
+
+| Spec                                                                                               | Here  | bandage-core | What it says                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{"transform":[{"type":"merge"},{"type":"unstrand"}]}`                                             | reads | reads        | Chains of nodes with no branch between are merged, and strand is dropped. bandage-core refuses the steps in another order, and here the order stated changes nothing     |
+| `{"nodes":{"encoding":{"width":{"scale":{"type":"linear"}}}}}`                                     | reads | reads        | A node's length along the map, on a `log`, `identity` or `linear` scale, the linear one 100 bases a character                                                            |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","range":[0,6]}}}}}` | reads | reads        | A tube's width by the walks it stands for, on a `log` or `linear` scale; a scale stated alone is by `count`. Unset, the scale is `log` here and `linear` in bandage-core |
+| `{"tubes":{"encoding":{"strokeWidth":{"value":6}}}}`                                               | reads | reads        | Every tube 6 px                                                                                                                                                          |
+| `{"tubes":{"stat":"identity"}}`                                                                    | reads | reads        | A tube per walk, the default                                                                                                                                             |
+| `{"walks":[{"name":"HG002#1"}]}`                                                                   | reads | reads        | The lifted walks, each by its name or the start of its PanSN name                                                                                                        |
+| `{"facet":{"field":"walk"}}`                                                                       | reads | reads        | A panel per lifted walk                                                                                                                                                  |
+| `{"facet":{"field":"sample"}}`                                                                     | reads | reads        | A panel per sample                                                                                                                                                       |
+
+The words that are this layout's own:
+
+| Spec                                                                                                | Here  | bandage-core | What it says                                                            |
+| --------------------------------------------------------------------------------------------------- | ----- | ------------ | ----------------------------------------------------------------------- |
+| `{"reads":{"show":true,"stat":"band","filter":[{"field":"mapping_quality","gte":20}]}}`             | reads | refused      | The reads, which bandage-core hands this layout unfiltered              |
+| `{"tubes":{"stat":"band"}}`                                                                         | reads | refused      | The haplotypes as bands, one per edge                                   |
+| `{"facet":{"field":"read_group"}}`                                                                  | reads | refused      | A panel per read group                                                  |
+| `{"facet":{"field":"sample_name"}}`                                                                 | reads | refused      | A panel per read sample                                                 |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"log","invalid":10}}}}}`      | reads | refused      | The px of a tube with no count                                          |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","domain":[0,2]}}}}}` | reads | refused      | The haplotypes a linear scale's `range` end stands for                  |
+| `{"nodes":{"encoding":{"width":{"scale":{"domain":[0,100],"range":[0,1]}}}}}`                       | reads | refused      | The bases and px a linear node width's ends state                       |
+| `{"nodes":{"encoding":{"width":{"value":84}}}}`                                                     | reads | refused      | Every node 84 px                                                        |
+| `{"$schema":"https://example.org/tube-map-spec.schema.json"}`                                       | reads | refused      | A JSON Schema for an editor, which bandage-core's reader has no key for |
+
+bandage-core's words this layout refuses, the first two with a hint and the rest
+as no key of the part:
+
+| Spec                                                                                             | Here                                                                                         | bandage-core | What it says                                                                               |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `{"transform":[{"type":"fold","threshold":500}]}`                                                | refused: a fold is graph-fold's, which a host runs on the graph before the layout            | reads        | Variants under 500 bp fold into the reference                                              |
+| `{"tubes":{"stat":"route"}}`                                                                     | refused: a host bundles walks by route before the layout, each bundle a track with its count | reads        | One tube per route                                                                         |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","range":[6]}}}}}` | refused: a `range` is `[0, n]`                                                               | reads        | A range as a list, whose last number is one walk's width                                   |
+| `{"layout":{"mode":"tubemap"}}`                                                                  | refused                                                                                      | reads        | The layout bandage-core draws, which is how it picks this one                              |
+| `{"tubes":{"sort":"route","arrows":{"show":false},"encoding":{"color":{"field":"sample"}}}}`     | refused                                                                                      | reads        | The tubes' order, arrowheads and colors, which bandage-core draws itself                   |
+| `{"walks":[{"name":"HG002#1","encoding":{"color":{"field":"progress"}}}]}`                       | refused                                                                                      | reads        | A lifted walk's color, and its `passes`                                                    |
+| `{"facet":{"field":"walk","columns":2}}`                                                         | refused                                                                                      | reads        | The panels across, and their `sort`                                                        |
+| `{"legend":{"show":false}}`                                                                      | refused                                                                                      | reads        | Every other part of bandage-core's spec, `data`, `links`, `labels` and `legend` among them |
 
 ## Host options
 
