@@ -521,6 +521,44 @@ describe('layoutTubeMap', () => {
     expect(apart!.contentHeight).toBeUndefined()
   })
 
+  it('stacks the nodes of one column that no haplotype visits', () => {
+    const bubble: InputNode[] = ['1', 'A', 'B', '2'].map(name => ({
+      name,
+      seq: 'ACGTAC',
+    }))
+    const reference: InputTrack[] = [
+      { id: 0, name: 'ref', sequence: ['1', '2'], sourceTrackID: 0 },
+    ]
+    const reads: InputTrack[] = [
+      ['1', 'A', '2'],
+      ['1', 'B', '2'],
+      ['1', 'B', '2'],
+    ].map((sequence, i) => ({
+      id: 10 + i,
+      type: 'read',
+      sequence,
+      sourceTrackID: 1,
+      firstNodeOffset: 1,
+      finalNodeCoverLength: 3,
+    }))
+    const stacked = (layout: TubeMapLayout) => {
+      const [a] = layout.nodes.filter(n => n.name === 'A')
+      const [b] = layout.nodes.filter(n => n.name === 'B')
+      expect(a!.order).toBe(b!.order)
+      const [upper, lower] = a!.y < b!.y ? [a!, b!] : [b!, a!]
+      expect(lower.y).toBeGreaterThan(upper.y + upper.contentHeight)
+    }
+    const topology = layoutTopology(bubble, reference, reads)!
+    stacked(placeTubeMap(topology))
+    stacked(placeTubeMap(topology, mappedAtLeast(60)))
+    const alleles: InputTrack[] = [
+      ...reference,
+      { id: 1, name: 'a', sequence: ['1', 'A', '2'], sourceTrackID: 0 },
+      { id: 2, name: 'b', sequence: ['1', 'B', '2'], sourceTrackID: 0 },
+    ]
+    stacked(layoutTubeMap(bubble, alleles, [], { tubes: { stat: 'band' } })!)
+  })
+
   it('turns a node the reference walks backwards around, reads and all', () => {
     const line: InputNode[] = [
       { name: '1', seq: 'AAAA' },

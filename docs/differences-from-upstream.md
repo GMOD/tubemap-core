@@ -129,6 +129,10 @@ headless rendering) are in its
 - A read segment at y 0 counts as placed (`9724ea3`)
 - Read placement skips nodes without an order, so unreached nodes no longer get
   `contentHeight` NaN (`09b6b73`)
+- The nodes of one order slot that no haplotype visits stack one under the next.
+  Upstream gives them all one y, so two alleles that only reads visit draw over
+  each other, as did the nodes off the reference under banded haplotypes, 58
+  pairs in 9 of the 15 bundled graphs, and the empty nodes of a sample panel
 - A lane change right to left widens the gap it crosses. Upstream widens the gap
   left of the column it lands in, which left a tall step back as little as 40
   px: 17 of 105 such steps in the bundled graphs were cramped, by up to 80 px

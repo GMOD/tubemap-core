@@ -1103,6 +1103,7 @@ function generateReadOnlyNodeAttributes(state: LayoutState): void {
     if (node.order >= 0 && node.y === undefined) {
       node.y = (orderY.get(node.order) ?? 0) + 25
       node.contentHeight = 0
+      orderY.set(node.order, node.y)
       state.nodesPerOrder[node.order]!.push(i)
     }
   })

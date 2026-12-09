@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":5153.353145309104,"minY":10,"maxY":85},
+  "bounds": {"minX":0,"maxX":5153.353145309104,"minY":10,"maxY":110},
   "maxOrder": 43,
   "trackForRuler": "GRCh38#0#chrM",
   "coarsened": null,
@@ -59,7 +59,7 @@
     {"name":"77761659","order":21,"x":2315.983413756476,"y":75,"pixelWidth":0,"contentHeight":0},
     {"name":"77761667","order":26,"x":2891.968361157126,"y":75,"pixelWidth":0,"contentHeight":0},
     {"name":"77761688","order":43,"x":5133.353145309104,"y":25,"pixelWidth":0,"contentHeight":0},
-    {"name":"77761641","order":9,"x":1102.4814397651542,"y":75,"pixelWidth":0,"contentHeight":0},
+    {"name":"77761641","order":9,"x":1102.4814397651542,"y":100,"pixelWidth":0,"contentHeight":0},
     {"name":"77761644","order":11,"x":1252.663014140298,"y":75,"pixelWidth":0,"contentHeight":0},
     {"name":"77761653","order":17,"x":1818.3796036891913,"y":75,"pixelWidth":0,"contentHeight":0},
     {"name":"77761664","order":24,"x":2645.712728012507,"y":75,"pixelWidth":0,"contentHeight":0},
