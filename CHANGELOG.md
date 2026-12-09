@@ -1,3 +1,21 @@
+## [6.1.0](https://github.com/GMOD/tubemap-core/compare/v6.0.0...v6.1.0) (2026-12-09)
+
+### Documentation
+
+- Docs/spec.md says what $schema is for, pointing an editor at a JSON Schema for the spec while the layout carries the key and does not read it, where it called the key the grammar's version, which bandage-core's graph grammar defines, though the grammar names none ([a5e1fb6](https://github.com/GMOD/tubemap-core/commit/a5e1fb6464e988378f09366fa24fe4fda785a2fc))
+- Docs/spec.md states that TubeMapSpec is the tube-map dialect of the graph grammar bandage-core owns, in three tables read by both readers: the words the two share with one meaning, the words that are this layout's own, and bandage-core's words this layout refuses, where it said the tools share one set of words; a test reads every row and holds the reader to what the table says of it ([1c4d5ff](https://github.com/GMOD/tubemap-core/commit/1c4d5ff5d0cf75ad1b24bdbdb20399e7b7bec06c))
+- Docs/upgrading-to-6.0.md, linked from the README's Docs list, says what a caller of 5.x changes, freq and frequency to count, a checked spec and host options, null refused and ReadPredicate a union, and groups what draws differently since 5.0.0 by nodes, tubes and bands, reads and panels, where a caller had the changelog's commit subjects alone; a test reads the spec the note shows ([19fe39b](https://github.com/GMOD/tubemap-core/commit/19fe39b23bc5d0c66c0169eaaf5edcb5b153b3eb))
+
+### Other Changes
+
+- README.md stops calling gbz-base an older source of these graphs, wording added on 2026-12-09 that the format, a 2026 publication, does not bear; gfa-to-tabix and @gmod/gfa-tabix keep their place first ([bd28d17](https://github.com/GMOD/tubemap-core/commit/bd28d17cdb3c96b8df9e4d1caf114bba8af13732))
+- A tube width may state only its scale, { scale: { type: 'linear' } } or { scale: { type: 'log', invalid: 10 } }, and reads as by count, the field its default states, and {} reads as the default, where the reader answered that tubes.encoding.strokeWidth.field is required although docs/spec.md gives the key a default; a field other than count is still refused ([37d3c1a](https://github.com/GMOD/tubemap-core/commit/37d3c1a31c523dd68ebbf62792950b52798f7543))
+- LayoutTopology throws naming the track or node and the field where a count, a sequenceLength, a firstNodeOffset, a finalNodeCoverLength or a mismatch's pos or length is stated and is not a finite number of 0 or more, checked in one pass over the inputs with the track that still states freq, where a count of NaN gave bounds of NaN and a count of "3" was read as 3 while a misspelt spec key threw ([c0f5698](https://github.com/GMOD/tubemap-core/commit/c0f56984d5616cd4a4674cb060b5508ed686fc28))
+
+### Tests
+
+- Test/fuzz.test.ts lays out 20 seeded random graphs under seven specs and holds each to the invariants the layout keeps today, the same output twice with its inputs untouched and equal to placing its topology, finite shapes inside bounds in every facet panel, filled columns whose nodes and haplotype lanes stand clear, reads of a node clear of each other at a base per character, each read end and edit over the base its input states merged or not, every panel as placeTubeMap places it alone, and every haplotype and read counted in the bands, naming the seed and the spec where one fails, and pnpm fuzz runs 2,000 graphs, where the generator and its checks were scratch scripts outside the repository ([ad0accb](https://github.com/GMOD/tubemap-core/commit/ad0accbcb840a6499ecd71855b88ebcf0e2793a1))
+
 ## [6.0.0](https://github.com/GMOD/tubemap-core/compare/v5.0.1...v6.0.0) (2026-12-09)
 
 ### Documentation
