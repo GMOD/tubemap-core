@@ -1795,6 +1795,63 @@ describe('layoutTubeMap', () => {
       }
     })
 
+    it('draws a band as wide in a panel or under a read filter as in the whole view', () => {
+      const counted: InputTrack[] = [
+        { name: 'GRCh38#0#chr1', sequence: ['1', '2', '4'] },
+        { name: 'HG1#1#chr1', freq: 2, sequence: ['1', '3', '4'] },
+        { name: 'HG2#1#chr1', freq: 40, sequence: ['1', '2', '4'] },
+      ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
+      const grouped: InputTrack[] = [
+        { sequence: ['1', '3'], read_group: 'few', mapping_quality: 60 },
+        ...Array.from({ length: 4 }, () => ({
+          sequence: ['1', '2'],
+          read_group: 'many',
+          mapping_quality: 5,
+        })),
+      ].map((read, i) => ({
+        ...read,
+        id: 10 + i,
+        type: 'read',
+        sourceTrackID: 1,
+        finalNodeCoverLength: 1,
+      }))
+      const topology = layoutTopology(nodes, counted, grouped, {
+        tubes: { stat: 'band' },
+        reads: { stat: 'band' },
+      })!
+      const widths = (layout: TubeMapLayout) =>
+        Object.fromEntries(
+          layout.reads.map(band => [
+            `${band.haplotypeShare ? 'haplotype' : 'read'} ${band.sequence.join(' ')}`,
+            band.width,
+          ]),
+        )
+      const whole = widths(placeTubeMap(topology))
+      expect(new Set(Object.values(whole)).size).toBeGreaterThan(2)
+      const subsets = [
+        placeTubeMap(topology, mappedAtLeast(10)),
+        ...(['sample', 'read_group'] as const).flatMap(field =>
+          placeFacets(topology, { facet: { field } }).panels.map(
+            panel => panel.layout,
+          ),
+        ),
+      ]
+      expect(subsets).toHaveLength(6)
+      for (const layout of subsets) {
+        expect(Object.keys(widths(layout)).length).toBeGreaterThan(0)
+        expect(whole).toMatchObject(widths(layout))
+      }
+      // a topology that carries no measurement scales to the bands it places
+      const alone = widths(
+        placeTubeMap(
+          structuredClone(topology),
+          {},
+          { panel: { field: 'sample', key: 'HG1' } },
+        ),
+      )
+      expect(alone['haplotype 1 3']).toBeGreaterThan(whole['haplotype 1 3']!)
+    })
+
     it('stacks the reads under the banded haplotypes without overlapping a node', () => {
       for (const layout of [layered(), layered('band')]) {
         const placedNodes = layout.nodes.filter(n => n.order >= 0)

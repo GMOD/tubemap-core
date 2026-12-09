@@ -51,6 +51,10 @@ headless rendering) are in its
 - A panel draws each tube as wide as the unfaceted view does: whether the
   frequencies are vg's placeholders is judged over every haplotype of the
   topology, not over the panel's
+- A panel or a read filter draws each band as wide as the whole view does: a
+  band's width is scaled to the busiest edge among the topology's every track
+  and read, not to the busiest edge of the subset placed, which drew 4 reads in
+  one panel as wide as 9 in the next
 
 ### Options
 

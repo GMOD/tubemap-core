@@ -447,8 +447,16 @@ export function layoutTubeMap(
   return topology && placeTubeMap(topology, spec, host)
 }
 
-// Each topology's placement of every track and read, which fixed its x
-const measurements = new WeakMap<TubeMapTopology, TubeMapLayout>()
+type BusiestEdges = Partial<Record<Part, number | undefined>>
+
+interface Placement {
+  layout: TubeMapLayout
+  busiest: BusiestEdges
+}
+
+// Each topology's placement of every track and read, which fixed its x and
+// its band widths' scale
+const measurements = new WeakMap<TubeMapTopology, Placement>()
 
 // Merge, order and orient the nodes under the visible `inputTracks` and,
 // unless `reads.show` is false, every primary alignment in `inputReads`, then size them and
@@ -474,7 +482,7 @@ export function layoutTopology(
     return undefined
   }
   const everything = place(topology, topology.tracks, topology.reads, 'measure')
-  everything.nodes.forEach((node, i) => {
+  everything.layout.nodes.forEach((node, i) => {
     if (node.order >= 0) {
       topology.nodes[i]!.x = node.x
     }
@@ -509,8 +517,9 @@ function placeSubset(
   return measured !== undefined &&
     tracks.length === topology.tracks.length &&
     reads.length === topology.reads.length
-    ? measured
-    : place(topology, tracks, reads, 'topology', bandIdBase)
+    ? measured.layout
+    : place(topology, tracks, reads, 'topology', bandIdBase, measured?.busiest)
+        .layout
 }
 
 function arrangeTopology(
@@ -927,14 +936,15 @@ type BandIdBase = Partial<Record<Part, number>>
 // Place copies of the topology's nodes and the given tracks and reads,
 // measuring x from them or taking the topology's. Haplotype bands take ids
 // from BAND_ID_BASE and read bands straight after, unless `bandIdBase`
-// says otherwise.
+// says otherwise. Bands scale to the busier of `busiest` and the edges placed.
 function place(
   topology: TubeMapTopology,
   tracks: readonly TopologyTrack[],
   reads: readonly TopologyTrack[],
   x: 'measure' | 'topology',
   bandIdBase: BandIdBase = {},
-): TubeMapLayout {
+  busiest: BusiestEdges = {},
+): Placement {
   const state = emptyState(configFrom(topology.spec, topology.host))
   topology.nodes.forEach((node, i) => {
     state.nodes[i] = { ...node } as LayoutNode
@@ -952,7 +962,7 @@ function place(
   const haplotypeBandIdBase = bandIdBase.tubes ?? BAND_ID_BASE
   const haplotypeBands =
     stats.tubes === 'band'
-      ? bandHaplotypes(state, haplotypeBandIdBase)
+      ? bandHaplotypes(state, haplotypeBandIdBase, busiest.tubes)
       : undefined
   if (haplotypeBands !== undefined) {
     state.tracks = [haplotypeBands.ref]
@@ -974,6 +984,7 @@ function place(
           'read',
           bandIdBase.reads ??
             haplotypeBandIdBase + (haplotypeBands?.bands.length ?? 0),
+          busiest.reads,
         )
       : undefined
   if (readBands !== undefined) {
@@ -1007,16 +1018,19 @@ function place(
 
   generateSVGShapesFromPath(state)
   return {
-    nodes: state.nodes,
-    tracks: state.tracks,
-    reads: state.reads,
-    nodeMap: state.nodeMap,
-    shapes: state.shapes,
-    bounds: getImageDimensions(state),
-    maxOrder: state.maxOrder,
-    trackForRuler: state.trackForRuler,
-    bandMeta: state.bandMeta,
-    banded,
+    layout: {
+      nodes: state.nodes,
+      tracks: state.tracks,
+      reads: state.reads,
+      nodeMap: state.nodeMap,
+      shapes: state.shapes,
+      bounds: getImageDimensions(state),
+      maxOrder: state.maxOrder,
+      trackForRuler: state.trackForRuler,
+      bandMeta: state.bandMeta,
+      banded,
+    },
+    busiest: { tubes: haplotypeBands?.busiest, reads: readBands?.busiest },
   }
 }
 
@@ -2800,7 +2814,8 @@ function buildBands(
   source: Track[],
   unit: BandUnit,
   firstId: number,
-): { bands: Track[]; total: number } {
+  busiestElsewhere = 0,
+): { bands: Track[]; total: number; busiest: number } {
   // Aggregate by signed-edge key. Preserve orientation so e.g. (+A→+B) and
   // (-B→-A) stack as separate bands — they're different visual flows.
   interface EdgeAgg {
@@ -2864,15 +2879,13 @@ function buildBands(
     }
   }
 
-  // Square-root scaling on crossings gives heavy edges visible weight without
-  // letting one massive edge dwarf everything else. Min stays near READ_WIDTH
-  // so single-read edges still look like a normal read; max is generous so
-  // hot edges read as obvious "highways."
-  let maxEdgeCount = 0
-  for (const e of edges.values()) {
-    if (e.crossings > maxEdgeCount) {
-      maxEdgeCount = e.crossings
-    }
+  // A band's width grows from BAND_MIN_WIDTH to BAND_MAX_WIDTH with the square
+  // root of its crossings over the busiest edge's, so one heavy edge does not
+  // thin the rest to nothing. The busiest edge is the topology's, so a band is
+  // as wide in a panel or under a read filter as in the whole view.
+  let maxEdgeCount = busiestElsewhere
+  for (const edge of edges.values()) {
+    maxEdgeCount = Math.max(maxEdgeCount, edge.crossings)
   }
   const BAND_MIN_WIDTH = READ_WIDTH
   const BAND_MAX_WIDTH = 60
@@ -2945,7 +2958,7 @@ function buildBands(
     i += 1
   }
 
-  return { bands: synthetic, total }
+  return { bands: synthetic, total, busiest: maxEdgeCount }
 }
 
 // Band every haplotype but the reference, which keeps its lane and the ruler.
@@ -2954,7 +2967,8 @@ function buildBands(
 function bandHaplotypes(
   state: LayoutState,
   firstId: number,
-): { ref: Track; bands: Track[]; total: number } | undefined {
+  busiestElsewhere: number | undefined,
+) {
   const rulerIndex =
     state.trackForRuler === undefined
       ? -1
@@ -2974,13 +2988,14 @@ function bandHaplotypes(
   if (altHaplotypes.length === 0) {
     return undefined
   }
-  const { bands, total } = buildBands(
+  const banding = buildBands(
     state,
     altHaplotypes,
     'haplotype',
     firstId,
+    busiestElsewhere,
   )
-  return bands.length > 0 ? { ref, bands, total } : undefined
+  return banding.bands.length > 0 ? { ref, ...banding } : undefined
 }
 
 // A graph can store a walk in either orientation, so a haplotype can arrive
