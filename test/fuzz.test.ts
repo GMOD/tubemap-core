@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  isBandId,
+  layoutTopology,
+  layoutTubeMap,
+  placeFacets,
+  placeTubeMap,
+} from '../src/layout.ts'
+import { FACET_FIELDS } from '../src/readSpec.ts'
+import { basesDrawnOver, basesStated } from './fuzzBases.ts'
+import { fuzzGraph } from './fuzzGraphs.ts'
+
+import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
+import type { LayoutNode, TrackRectangle } from '../src/types.ts'
+
+const SEEDS = Number(process.env.FUZZ_SEEDS ?? 20)
+const FIRST_SEED = Number(process.env.FUZZ_FIRST_SEED ?? 1)
+const seeds = Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i)
+
+const MERGE: TubeMapSpec = { transform: [{ type: 'merge' }] }
+const BASE_PER_CHARACTER: TubeMapSpec = {
+  nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+}
+const UNBANDED: readonly TubeMapSpec[] = [
+  {},
+  MERGE,
+  BASE_PER_CHARACTER,
+  { tubes: { encoding: { strokeWidth: { scale: { type: 'linear' } } } } },
+]
+const BANDED: readonly TubeMapSpec[] = [
+  { tubes: { stat: 'band' } },
+  { reads: { stat: 'band' }, transform: [{ type: 'unstrand' }] },
+  { ...MERGE, tubes: { stat: 'band' }, reads: { stat: 'band' } },
+]
+const LIFTED = [{ name: 'S1' }, { name: 'S2#0#chr1' }, { name: 'ref' }]
+
+const once = <T>(make: () => T) => {
+  let made: { value: T } | undefined
+  return () => (made ??= { value: make() }).value
+}
+
+const placedNodes = (layout: TubeMapLayout) =>
+  layout.nodes.filter(node => node.order >= 0)
+
+const columns = (layout: TubeMapLayout) =>
+  Map.groupBy(placedNodes(layout), node => node.order)
+
+const horizontal = ({ shapes }: TubeMapLayout) => [
+  ...shapes.rectangles,
+  ...shapes.verticalRectangles,
+  ...shapes.curves,
+]
+
+const coordinates = (layout: TubeMapLayout) => [
+  ...horizontal(layout).flatMap(s => [s.xStart, s.xEnd, s.yStart, s.yEnd]),
+  ...layout.shapes.curves.map(curve => curve.width),
+  ...placedNodes(layout).flatMap(n => [
+    n.x,
+    n.y,
+    n.contentHeight,
+    n.pixelWidth,
+  ]),
+  ...layout.tracks.flatMap(track => track.path.map(seg => seg.y)),
+  ...Object.values(layout.bounds),
+]
+
+function expectDrawnInsideBounds(layout: TubeMapLayout) {
+  const { minX, maxX, minY, maxY } = layout.bounds
+  expect(coordinates(layout).filter(n => !Number.isFinite(n))).toEqual([])
+  expect(
+    layout.shapes.corners.filter(({ path }) =>
+      /NaN|Infinity|undefined/.test(path),
+    ),
+  ).toEqual([])
+  expect(
+    horizontal(layout).filter(
+      s =>
+        Math.min(s.xStart, s.xEnd) < minX - 1e-6 ||
+        Math.max(s.xStart, s.xEnd) > maxX + 1e-6 ||
+        Math.min(s.yStart, s.yEnd) < minY - 1e-6 ||
+        Math.max(s.yStart, s.yEnd + ('width' in s ? s.width : 0)) > maxY + 1e-6,
+    ),
+  ).toEqual([])
+}
+
+const stackedOver = (nodes: readonly LayoutNode[]) =>
+  nodes
+    .toSorted((a, b) => a.y - b.y)
+    .flatMap((node, i, sorted) => {
+      const above = sorted[i - 1]
+      return above && node.y < above.y + Math.max(above.contentHeight, 1)
+        ? [`${above.name} over ${node.name} in column ${node.order}`]
+        : []
+    })
+
+const nodesDrawnOverEachOther = (layout: TubeMapLayout) =>
+  [...columns(layout).values()].flatMap(stackedOver)
+
+const overlap = (a: TrackRectangle, b: TrackRectangle) =>
+  Math.min(
+    Math.min(a.xEnd, b.xEnd) - Math.max(a.xStart, b.xStart),
+    Math.min(a.yEnd, b.yEnd) - Math.max(a.yStart, b.yStart),
+  )
+
+function readsDrawnOverEachOther(layout: TubeMapLayout) {
+  const reads = layout.shapes.rectangles.filter(r => r.type === 'read')
+  return reads.flatMap((a, i) =>
+    reads
+      .slice(i + 1)
+      .flatMap(b =>
+        a.id !== b.id && overlap(a, b) > 0.5 ? [`${a.id} over ${b.id}`] : [],
+      ),
+  )
+}
+
+const drawing = ({ shapes, nodes, tracks, bounds }: TubeMapLayout) => ({
+  shapes,
+  nodes,
+  tracks,
+  bounds,
+})
+
+describe.each(seeds)('graph %i', seed => {
+  const graph = fuzzGraph(seed)
+  const { nodes, tracks, reads } = graph
+
+  describe.each([...UNBANDED, ...BANDED])('under %j', spec => {
+    const laidOut = once(() => layoutTubeMap(nodes, tracks, reads, spec)!)
+    const topology = once(() => layoutTopology(nodes, tracks, reads, spec)!)
+    const panelsBy = once(() =>
+      FACET_FIELDS.map(field => ({
+        field,
+        faceted: placeFacets(topology(), {
+          ...spec,
+          facet: { field },
+          walks: LIFTED,
+        }),
+      })),
+    )
+
+    it('lays out the same twice and leaves its inputs as they were', () => {
+      const before = structuredClone(graph)
+      expect(drawing(layoutTubeMap(nodes, tracks, reads, spec)!)).toEqual(
+        drawing(laidOut()),
+      )
+      expect(graph).toEqual(before)
+    })
+
+    it('lays out as placing its topology does', () => {
+      expect(drawing(placeTubeMap(topology(), spec))).toEqual(
+        drawing(laidOut()),
+      )
+    })
+
+    it('draws finite shapes inside its bounds, in every panel of every facet', () => {
+      expectDrawnInsideBounds(laidOut())
+      for (const { faceted } of panelsBy()) {
+        const bottoms = faceted.panels.map(
+          panel => panel.offsetY + panel.layout.bounds.maxY,
+        )
+        faceted.panels.forEach((panel, i) => {
+          expectDrawnInsideBounds(panel.layout)
+          expect(
+            panel.offsetY + panel.layout.bounds.minY,
+          ).toBeGreaterThanOrEqual(bottoms[i - 1] ?? -Infinity)
+        })
+        expect(Math.max(...bottoms)).toBeLessThanOrEqual(
+          faceted.bounds.maxY + 1e-6,
+        )
+      }
+    })
+
+    it('fills every column, left to right, and stacks the nodes of one clear of each other', () => {
+      const layout = laidOut()
+      const x = [...columns(layout)]
+        .toSorted(([a], [b]) => a - b)
+        .map(([order, column]) => ({
+          order,
+          x: [...new Set(column.map(node => node.x))],
+        }))
+      expect(x.map(column => column.order)).toEqual(
+        Array.from({ length: layout.maxOrder + 1 }, (_, order) => order),
+      )
+      expect(x.filter(column => column.x.length !== 1)).toEqual([])
+      expect(x.map(column => column.x[0]!)).toEqual(
+        x.map(column => column.x[0]!).toSorted((a, b) => a - b),
+      )
+      expect(new Set(x.map(column => column.x[0])).size).toBe(x.length)
+      expect(nodesDrawnOverEachOther(layout)).toEqual([])
+      for (const { faceted } of panelsBy()) {
+        expect(
+          faceted.panels.flatMap(panel =>
+            nodesDrawnOverEachOther(panel.layout),
+          ),
+        ).toEqual([])
+      }
+    })
+
+    it('keeps the haplotypes of a column in lanes of their own', () => {
+      const lanes = Map.groupBy(
+        laidOut()
+          .tracks.filter(track => track.type === 'haplotype')
+          .flatMap(({ id, width, path }) =>
+            path.map(seg => ({ id, width, order: seg.order, y: seg.y! })),
+          ),
+        lane => lane.order,
+      )
+      expect(
+        [...lanes.values()].flatMap(column =>
+          column
+            .toSorted((a, b) => a.y - b.y)
+            .filter(
+              (lane, i, sorted) =>
+                i > 0 &&
+                lane.y < sorted[i - 1]!.y + sorted[i - 1]!.width - 1e-6,
+            ),
+        ),
+      ).toEqual([])
+    })
+
+    it.runIf(BANDED.includes(spec))(
+      'counts every haplotype and read its bands stand for',
+      () => {
+        const layout = placeTubeMap(topology(), spec)
+        const { tubes, reads: readBands } = layout.banded
+        const counted = topology().tracks.map(track =>
+          Math.max(track.count ?? 1, 1),
+        )
+        const bands = layout.reads.filter(band => isBandId(band.id))
+        expect(bands.map(band => layout.bandMeta.has(band.id))).toEqual(
+          bands.map(() => true),
+        )
+        expect(layout.reads.filter(read => !isBandId(read.id))).toEqual(
+          layout.reads.filter(read => !layout.bandMeta.has(read.id)),
+        )
+        if (tubes) {
+          expect(tubes.total).toBe(counted.reduce((sum, n) => sum + n, 0) - 1)
+          expect(
+            bands.filter(
+              ({ haplotypeShare: share }) =>
+                share &&
+                (share.count > share.total || share.total !== tubes.total),
+            ),
+          ).toEqual([])
+        }
+        if (readBands) {
+          expect(readBands.total).toBe(topology().reads.length)
+          expect(
+            bands.filter(
+              band =>
+                !band.haplotypeShare &&
+                layout.bandMeta.get(band.id)!.count > readBands.total,
+            ),
+          ).toEqual([])
+        }
+      },
+    )
+
+    it.runIf(UNBANDED.includes(spec))(
+      'places each panel of a facet as placeTubeMap places it alone, every read in one',
+      () => {
+        const focus = {
+          focusReadNames:
+            seed % 4 === 0
+              ? reads.flatMap(({ name }, i) =>
+                  name && i % 2 === 0 ? [name] : [],
+                )
+              : null,
+        }
+        for (const field of FACET_FIELDS) {
+          const { panels } = placeFacets(
+            topology(),
+            { facet: { field }, walks: LIFTED },
+            focus,
+          )
+          expect(panels.map(panel => panel.readCount)).toEqual(
+            panels.map(panel => panel.layout.reads.length),
+          )
+          expect(panels.reduce((sum, panel) => sum + panel.readCount, 0)).toBe(
+            placeTubeMap(topology(), {}, focus).reads.length,
+          )
+          for (const { facet, layout } of panels) {
+            if (facet) {
+              expect(
+                drawing(
+                  placeTubeMap(topology(), {}, { ...focus, panel: facet }),
+                ),
+              ).toEqual(drawing(layout))
+            }
+          }
+        }
+      },
+    )
+  })
+
+  describe.each([BASE_PER_CHARACTER, { ...BASE_PER_CHARACTER, ...MERGE }])(
+    'at a base per character, under %j',
+    spec => {
+      // log widths let a read end in a node's 4 px padding and stub over its neighbor
+      it('gives the reads of a node rows or stretches of their own, in every panel', () => {
+        const topology = layoutTopology(nodes, tracks, reads, spec)!
+        expect(readsDrawnOverEachOther(placeTubeMap(topology, spec))).toEqual(
+          [],
+        )
+        for (const field of FACET_FIELDS) {
+          expect(
+            placeFacets(topology, {
+              facet: { field },
+              walks: LIFTED,
+            }).panels.flatMap(panel => readsDrawnOverEachOther(panel.layout)),
+          ).toEqual([])
+        }
+      })
+
+      it('draws each read end and edit over the base its input states', () => {
+        const drawn = basesDrawnOver(
+          layoutTubeMap(nodes, tracks, reads, spec)!,
+          graph,
+        )
+        const stated = basesStated(graph)
+        if (drawn) {
+          expect(drawn).toEqual(
+            new Map([...drawn.keys()].map(id => [id, stated.get(id)])),
+          )
+        }
+      })
+    },
+  )
+})

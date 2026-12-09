@@ -23,6 +23,7 @@
   ],
   "scripts": {
     "test": "vitest",
+    "fuzz": "FUZZ_SEEDS=2000 vitest --run test/fuzz.test.ts",
     "coverage": "pnpm test --coverage",
     "clean": "rimraf dist esm",
     "format": "oxfmt",
