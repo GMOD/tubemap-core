@@ -152,15 +152,6 @@ describe.each(seeds)('graph %i', seed => {
     })
 
     it('lays out the same whichever way the graph stores a haplotype', () => {
-      const turned = tracks.map((track, i) =>
-        i === 0
-          ? track
-          : {
-              ...track,
-              sequence: track.sequence.map(flip).toReversed(),
-              isCompletelyReverse: true,
-            },
-      )
       const storedReverse = (layout: TubeMapLayout) => ({
         ...drawing(layout),
         tracks: layout.tracks.map(track => ({
@@ -168,9 +159,34 @@ describe.each(seeds)('graph %i', seed => {
           isCompletelyReverse: track.isCompletelyReverse === true,
         })),
       })
-      expect(storedReverse(layoutTubeMap(nodes, turned, reads, spec)!)).toEqual(
-        storedReverse(laidOut()),
-      )
+      for (const turns of [(i: number) => i > 0, (i: number) => i % 2 === 1]) {
+        const turned = tracks.map((track, i) =>
+          turns(i)
+            ? {
+                ...track,
+                sequence: track.sequence.map(flip).toReversed(),
+                isCompletelyReverse: true,
+              }
+            : track,
+        )
+        expect(
+          storedReverse(layoutTubeMap(nodes, turned, reads, spec)!),
+        ).toEqual(storedReverse(laidOut()))
+      }
+    })
+
+    it('turns the same haplotypes whatever order they come in', () => {
+      const turnedIds = (layout: TubeMapLayout) =>
+        layout.tracks
+          .filter(track => track.isCompletelyReverse === true)
+          .map(track => track.id)
+          .toSorted((a, b) => a - b)
+      const [first, ...rest] = tracks
+      expect(
+        turnedIds(
+          layoutTubeMap(nodes, [first!, ...rest.toReversed()], reads, spec)!,
+        ),
+      ).toEqual(turnedIds(laidOut()))
     })
 
     it('lays out as placing its topology does', () => {

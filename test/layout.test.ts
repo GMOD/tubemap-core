@@ -1112,14 +1112,20 @@ describe('layoutTubeMap', () => {
     const turnedOver = (layout: TubeMapLayout) =>
       layout.tracks.filter(t => t.isCompletelyReverse === true).map(t => t.id)
 
-    it('keeps the ruler as stored when it is not the first track', () => {
-      const layout = layoutTubeMap(line(['1', '2', '3', '4']), [
+    it('turns a ruler stored back to front like any haplotype, and marks it reverse', () => {
+      const tracks = [
         walk(0, ['1', '2', '3', '4']),
         walk(1, ['-4', '-2', '-1'], 100),
-      ])!
+        walk(2, ['1', '3', '4']),
+      ]
+      const layout = layoutTubeMap(line(['1', '2', '3', '4']), tracks)!
       const ruler = layout.tracks.find(t => t.id === 1)!
-      expect(ruler.sequence.map(forward)).toEqual(['4', '2', '1'])
-      expect(turnedOver(layout)).toEqual([])
+      expect(ruler.sequence.map(forward)).toEqual(['1', '2', '4'])
+      expect(turnedOver(layout)).toEqual([1])
+      const banded = layoutTubeMap(line(['1', '2', '3', '4']), tracks, [], {
+        tubes: { stat: 'band' },
+      })!
+      expect(banded.banded.tubes?.reverse).toBe(false)
     })
 
     it('settles a walk off the reference by the haplotypes that share its nodes', () => {
@@ -1141,6 +1147,71 @@ describe('layoutTubeMap', () => {
           .map(m => m.label)
           .filter(l => l.includes('Node 11 → Node 10')),
       ).toEqual(['3 haplotypes (100%): Node 11 → Node 10'])
+    })
+
+    it('settles walks that share nodes only with each other alike', () => {
+      const layout = layoutTubeMap(line(['1', '2', '21', '22', '30']), [
+        walk(0, ['1', '2']),
+        walk(1, ['22', '21']),
+        walk(2, ['22', '21', '30']),
+      ])!
+      expect(
+        layout.tracks
+          .filter(t => t.id > 0)
+          .toSorted((a, b) => a.id - b.id)
+          .map(t => t.sequence.map(forward).join(' ')),
+      ).toEqual(['22 21', '22 21 30'])
+    })
+
+    it('settles a walk off the reference by the strand most haplotypes walk', () => {
+      const nodes = line(['1', '2', '3', '10'])
+      const contig = (haplotypes: InputTrack[]) =>
+        turnedOver(
+          layoutTubeMap(nodes, [
+            walk(0, ['1', '2', '3']),
+            ...haplotypes,
+            walk(3, ['10']),
+          ])!,
+        ).includes(3)
+      const many = { ...walk(1, ['1', '10', '3']), count: 50 }
+      const one = walk(2, ['1', '-10', '3'])
+      expect(contig([one, many])).toBe(false)
+      expect(contig([many, one])).toBe(false)
+    })
+
+    it('measures progress between nodes the reference visits once', () => {
+      const layout = layoutTubeMap(line(['X', 'A', 'B', 'C', 'D']), [
+        walk(0, ['X', 'A', 'B', 'C', 'D', 'X']),
+        walk(1, ['A', '-D', '-C', '-B', 'X']),
+      ])!
+      expect(turnedOver(layout)).toEqual([])
+    })
+
+    it('orients a walk in a band panel as in the whole view', () => {
+      const named = (name: string, sequence: string[]) => ({
+        id: ['REF', 'A', 'B'].indexOf(name),
+        name: `${name}#0#chr1`,
+        sequence,
+        sourceTrackID: 0,
+      })
+      const spec: TubeMapSpec = { tubes: { stat: 'band' } }
+      const topology = layoutTopology(
+        line(['1', '2', '3', '11', '12']),
+        [
+          named('REF', ['1', '2', '3']),
+          named('A', ['1', '12', '11', '3']),
+          named('B', ['12', '11']),
+        ],
+        [],
+        spec,
+      )!
+      const { panels } = placeFacets(topology, {
+        ...spec,
+        facet: { field: 'sample' },
+      })
+      expect(panels.map(p => p.layout.banded.tubes?.reverse ?? false)).toEqual(
+        panels.map(() => false),
+      )
     })
 
     it('follows a reference that visits a node twice along the copy the walk is on', () => {

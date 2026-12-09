@@ -626,12 +626,7 @@ function arrangeTopology(
   state.nodeMap = generateNodeMap(state)
   generateTrackIndexSequences(state, state.tracks)
   generateTrackIndexSequences(state, state.reads)
-  state.tracks = orientedHaplotypes(
-    state,
-    state.tracks,
-    state.tracks[0]!,
-    state.tracks.find(track => track.name === state.trackForRuler),
-  )
+  state.tracks = orientedHaplotypes(state, state.tracks, state.tracks[0]!)
   generateNodeWidth(state)
 
   if (state.config.merge) {
@@ -3116,9 +3111,7 @@ function bandHaplotypes(
   // it through the window; where every haplotype is placed, those belong in
   // the bands, not the reference lane.
   const refDuplicates = duplicates ? (ref.count ?? 1) - 1 : 0
-  const altHaplotypes = orientedHaplotypes(state, state.tracks, ref).filter(
-    track => track !== ref,
-  )
+  const altHaplotypes = state.tracks.filter(track => track !== ref)
   if (refDuplicates > 0) {
     altHaplotypes.push({ ...ref, count: refDuplicates })
   }
@@ -3138,70 +3131,71 @@ function bandHaplotypes(
 // A graph can store a walk in either orientation, so a haplotype can arrive
 // back to front relative to the reference. Ordered that way, its nodes off the
 // reference take columns counted backwards, and banded that way, one allele
-// splits into a forward and a reverse band. Each haplotype but the reference
-// and the ruler, whose coordinates follow its stored order, is turned to run
-// with the reference: by its progress along the reference from the first node
-// they share to the last, and where that is none, by the bases it walks with
-// the reference strand against those it walks against it. A walk that visits
-// the reference's nodes only one way reads that way, so a tandem copy stepping
-// back past its start stays forward, and a forward walk that spends most of the
-// window inside an inversion keeps its flanks forward. A walk the reference
-// does not settle is settled by the strands of the haplotypes settled before
-// it, round by round, and failing those starts at its lower-numbered end. A
-// turned haplotype has `isCompletelyReverse` flipped.
+// splits into a forward and a reverse band. Each haplotype but the reference is
+// turned to run with it: by its progress along the reference from the first
+// node they share to the last, and where that is none, by the bases it walks
+// with the reference strand against those it walks against it. A walk that
+// visits the reference's nodes only one way reads that way, so a tandem copy
+// stepping back past its start stays forward, and a forward walk that spends
+// most of the window inside an inversion keeps its flanks forward. A walk the
+// reference does not settle is settled round by round by the strands the
+// haplotypes settled before it walk each node, counting each `count` times;
+// when no round settles one, the walk with the most bases starts at its
+// lower-numbered end, and the rounds go on. A turned haplotype, the ruler
+// included, has `isCompletelyReverse` flipped, so its coordinates still read
+// from its stored first step.
 function orientedHaplotypes(
   state: LayoutState,
   tracks: readonly Track[],
   ref: Track,
-  ruler?: Track,
 ) {
   const steps = referenceSteps(state, ref)
-  const strands = new Int8Array(state.nodes.length)
+  const referenceStrands = new Int8Array(state.nodes.length)
+  for (const visit of ref.indexSequence) {
+    referenceStrands[Math.abs(visit)] ||= Math.sign(visit)
+  }
+  const votes = new Float64Array(state.nodes.length)
+  const strandOf = (node: number) =>
+    referenceStrands[node] || Math.sign(votes[node]!)
   const learn = (walk: Track) => {
     for (const visit of walk.indexSequence) {
-      strands[Math.abs(visit)] ||= Math.sign(visit)
+      votes[Math.abs(visit)]! += Math.max(walk.count ?? 1, 1) * Math.sign(visit)
     }
   }
-  learn(ref)
-  const oriented = new Map<Track, Track>(
-    [ref, ruler].flatMap(track => (track ? [[track, track]] : [])),
-  )
+  const oriented = new Map<Track, Track>([[ref, ref]])
   const orient = (walk: Track, direction: number) => {
     const settled = direction >= 0 ? walk : turned(walk)
     oriented.set(walk, settled)
     return settled
   }
-  const unsettled = tracks.filter(walk => {
-    if (oriented.has(walk)) {
-      return false
-    }
-    const { agreement, bases } = strandAgreement(state, strands, walk)
+  let left = tracks.filter(walk => {
+    const { agreement, bases } = strandAgreement(state, strandOf, walk)
     const progress =
       progressAlong(steps, walk.indexSequence) -
       progressAlong(steps, turned(walk).indexSequence)
     const direction =
       Math.abs(agreement) === bases ? agreement : progress || agreement
-    if (direction !== 0) {
+    if (walk !== ref && direction !== 0) {
       orient(walk, direction)
     }
-    return direction === 0
+    return !oriented.has(walk)
   })
-  ;[ruler, ...oriented.values()].forEach(track => track && learn(track))
-  let left = unsettled
+  oriented.forEach(learn)
   while (left.length > 0) {
     const settledNow = left.flatMap(walk => {
-      const { agreement } = strandAgreement(state, strands, walk)
+      const { agreement } = strandAgreement(state, strandOf, walk)
       return agreement === 0 ? [] : [orient(walk, agreement)]
     })
-    settledNow.forEach(learn)
     if (settledNow.length === 0) {
-      left.forEach(walk =>
+      const walk = left.reduce((a, b) => (outranks(state, b, a) ? b : a))
+      settledNow.push(
         orient(
           walk,
           compareVisits(turned(walk).indexSequence, walk.indexSequence),
         ),
       )
     }
+    settledNow.forEach(learn)
     left = left.filter(walk => !oriented.has(walk))
   }
   return tracks.map(track => oriented.get(track) ?? track)
@@ -3216,12 +3210,37 @@ function turned(walk: Track): Track {
   }
 }
 
-// The bases a walk visits on the strand `strands` holds for each node, less
-// those it visits on the other, and all it visits on nodes `strands` knows
-function strandAgreement(state: LayoutState, strands: Int8Array, walk: Track) {
+const basesOf = (state: LayoutState, walk: Track) =>
+  walk.indexSequence.reduce(
+    (sum, visit) => sum + state.nodes[Math.abs(visit)]!.sequenceLength,
+    0,
+  )
+
+// Whichever way each is stored, whether `a` walks more bases than `b`, or as
+// many and starts lower once each starts at its lower-numbered end
+function outranks(state: LayoutState, a: Track, b: Track) {
+  const lowEnd = (walk: Track) => {
+    const other = turned(walk).indexSequence
+    return compareVisits(other, walk.indexSequence) >= 0
+      ? walk.indexSequence
+      : other
+  }
+  return (
+    (basesOf(state, a) - basesOf(state, b) ||
+      compareVisits(lowEnd(b), lowEnd(a))) > 0
+  )
+}
+
+// The bases a walk visits on the strand `strandOf` gives each node, less those
+// it visits on the other, and all it visits on nodes with a strand
+function strandAgreement(
+  state: LayoutState,
+  strandOf: (node: number) => number,
+  walk: Track,
+) {
   return walk.indexSequence.reduce(
     ({ agreement, bases }, visit) => {
-      const strand = strands[Math.abs(visit)]!
+      const strand = strandOf(Math.abs(visit))
       const length = Math.max(state.nodes[Math.abs(visit)]!.sequenceLength, 1)
       return {
         agreement: agreement + length * strand * Math.sign(visit),
@@ -3233,25 +3252,31 @@ function strandAgreement(state: LayoutState, strands: Int8Array, walk: Track) {
 }
 
 // How far along the reference a walk gets from the first node it shares with
-// the reference to the last, taking at each shared node the reference step
-// nearest the one before, so a reference that visits a node twice is followed
-// along the copy the walk is on
+// the reference to the last. Measured between the nodes the reference visits
+// once where the walk shares two, so steps inside an inversion, which run back
+// along the reference, cannot mislead it; otherwise each shared node counts at
+// the reference step nearest the one before, following the copy of a repeat
+// the walk is on.
 function progressAlong(steps: readonly number[][], visits: readonly number[]) {
   const shared = visits
     .map(visit => steps[Math.abs(visit)]!)
     .filter(options => options.length > 0)
+  const once = shared.flatMap(options => (options.length === 1 ? options : []))
+  return once.length > 1 ? once.at(-1)! - once[0]! : chainedProgress(shared)
+}
+
+function chainedProgress(shared: readonly (readonly number[])[]) {
   const nearest = (options: readonly number[], to: number) =>
     options.reduce((best, step) =>
       Math.abs(step - to) < Math.abs(best - to) ? step : best,
     )
   const [first, second] = shared
-  if (first === undefined) {
-    return 0
-  }
   const start =
-    second === undefined
-      ? first[0]!
-      : nearest(first, nearest(second, first[0]!))
+    first === undefined
+      ? 0
+      : second === undefined
+        ? first[0]!
+        : nearest(first, nearest(second, first[0]!))
   const end = shared
     .slice(1)
     .reduce((step, options) => nearest(options, step), start)
