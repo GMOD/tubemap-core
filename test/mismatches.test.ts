@@ -98,6 +98,25 @@ describe('readMismatches', () => {
     expect(sub!.y).toBe(visits[1]!.y)
   })
 
+  it('marks an insertion at base 0 a soft clip when the read states no first offset', () => {
+    const { firstNodeOffset: _, ...unset } = readThrough4(['4', '1'])
+    const read: InputTrack = {
+      ...unset,
+      sequenceNew: [
+        {
+          nodeName: '4',
+          mismatches: [
+            { type: 'insertion', pos: 0, seq: 'AA' },
+            { type: 'insertion', pos: 2, seq: 'AA' },
+          ],
+        },
+        { nodeName: '1', mismatches: [] },
+      ],
+    }
+    const { layout } = layoutWith(read)
+    expect(readMismatches(layout).map(m => m.softClip)).toEqual([true, false])
+  })
+
   it('walks a read’s path once however many nodes carry an edit', () => {
     const chain: InputNode[] = Array.from({ length: 200 }, (_, i) => ({
       name: `n${i}`,

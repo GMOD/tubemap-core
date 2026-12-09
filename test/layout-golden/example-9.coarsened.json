@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":201.54498751149262,"minY":10,"maxY":225.40827316214109},
+  "bounds": {"minX":0,"maxX":202.54498751149262,"minY":10,"maxY":225.40827316214109},
   "maxOrder": 2,
   "trackForRuler": "GRCh38.chr14",
   "coarsened": {"unit":"read","total":5,"reverse":false},

@@ -97,9 +97,10 @@ headless rendering) are in its
 - A rectangle its track travels right to left carries `reverse: true`, taken
   from the path segment and not from the rectangle's ends, which a read's
   offsets can put either way round
-- `bounds` covers everything drawn, including track ends and turnarounds
-  (`617a54d`); upstream keeps no left edge, and takes its right edge from node
-  positions alone, which misses turnarounds past the last column
+- `bounds` covers everything drawn, including track ends and turnarounds out to
+  their outer corners (`617a54d`); upstream keeps no left edge, and takes its
+  right edge from node positions alone, which misses turnarounds past the last
+  column
 
 ## Layout that draws differently
 
@@ -132,6 +133,9 @@ headless rendering) are in its
   reversing a read flips mismatch positions around `sequenceLength`, not the
   node's pixel `width` (viewer `72f9e82`)
 - Merging folds a read's reverse visits along their strand (`2c819b7`)
+- A node the straightening pass turns is marked `switched`, as a node the
+  orientation vote turns is, so `switched` says of any node that its `seq` is
+  the reverse complement of the input's. Upstream marks only the second
 
 ### Ordering and placement
 
@@ -173,6 +177,8 @@ headless rendering) are in its
 - A track passed among the reads is a read whatever its `type`. One with no
   `type` drew as a haplotype, from 20 px before its first node to 20 px past its
   last whatever its offsets, and `readMismatches` placed none of its edits
+- `readMismatches` reads an unset `firstNodeOffset` or `finalNodeCoverLength` as
+  0 when it marks a soft clip, as the layout does when it places the read
 - `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`), and one whose
   `sequenceNew` lists only some of its visits, each entry going to the next
   visit of its node as `readMismatches` places it. Upstream reads the entries by

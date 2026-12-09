@@ -128,6 +128,7 @@ export interface Node extends InputNode {
   predecessors: number[]
   tracks: number[]
   degree: number
+  // seq is the input's reverse complement; a merged node carries its first's
   switched?: boolean
   incomingReads: [number, number][]
   outgoingReads: [number, number][]

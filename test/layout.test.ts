@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { curvePaths, nodeOutlinePath } from '../src/geometry.ts'
+import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import {
   FACET_GAP,
   FACET_LABEL_HEIGHT,
@@ -184,6 +184,31 @@ describe('layoutTubeMap', () => {
     expect(new Set(corners.map(c => `${c.name}:${c.id}`))).toEqual(
       new Set(['loop:1']),
     )
+  })
+
+  it('bounds the outer corner of the outermost of two turnarounds', () => {
+    const layout = layoutTubeMap(nodes, [
+      { id: 0, sequence: ['1', '2', '4', '4', '4'], sourceTrackID: 0 },
+    ])!
+    expect(layout.shapes.corners).toHaveLength(8)
+    const xs = layout.shapes.corners.flatMap(corner =>
+      flattenPath(corner.path).map(([x]) => x),
+    )
+    expect(Math.max(...xs)).toBeLessThanOrEqual(layout.bounds.maxX)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(layout.bounds.minX)
+  })
+
+  it('marks the nodes switched that a reference walking backwards turns', () => {
+    const backward: InputTrack[] = [
+      { id: 0, sequence: ['-4', '-2', '-1'], sourceTrackID: 0 },
+      { id: 1, sequence: ['1', '3', '4'], sourceTrackID: 0 },
+    ]
+    const switched = (given: InputTrack[]) =>
+      layoutTubeMap(nodes, given)!
+        .nodes.filter(node => node.switched === true)
+        .map(node => `${node.name} ${node.seq}`)
+    expect(switched(backward)).toEqual(['1 ACGT', '2 T', '3 C', '4 TGCAA'])
+    expect(switched(tracks)).toEqual([])
   })
 
   it('places reads under the haplotypes that carry them', () => {

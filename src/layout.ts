@@ -1101,9 +1101,14 @@ function straightenTrack(state: LayoutState, index: number): void {
 
   state.nodes.forEach(node => {
     if (nodesToInvert.has(node.name)) {
-      node.seq = getReverseComplement(node.seq)
+      turnNode(node)
     }
   })
+}
+
+function turnNode(node: Node): void {
+  node.seq = getReverseComplement(node.seq)
+  node.switched = node.switched !== true
 }
 
 // generates attributes (node.y, node.contentHeight) for nodes without tracks, only reads
@@ -1764,8 +1769,8 @@ function generateTrackIndexSequences(
 const NODE_HORIZONTAL_SLACK = 20
 
 // The box around every node outline and track shape. A turnaround's corners
-// reach no further out than its vertical rectangles, so the rectangles and
-// curves stand in for them.
+// reach as far out as its vertical rectangles draw, a px past their xEnd, so
+// the rectangles and curves stand in for them.
 function getImageDimensions(state: LayoutState): ImageBounds {
   const bounds: ImageBounds = {
     minX: Infinity,
@@ -1780,6 +1785,10 @@ function getImageDimensions(state: LayoutState): ImageBounds {
       bounds.minX = Math.min(bounds.minX, xStart, xEnd)
       bounds.maxX = Math.max(bounds.maxX, xStart, xEnd)
     }
+  }
+
+  for (const { xEnd } of verticalRectangles) {
+    bounds.maxX = Math.max(bounds.maxX, xEnd + 1)
   }
 
   state.nodes.forEach((node: MaybeUnplacedNode) => {
@@ -2293,8 +2302,7 @@ function switchNodeOrientationForPaths(
 
   state.nodes.forEach((node, index) => {
     if (scores[index]! > 0) {
-      node.seq = getReverseComplement(node.seq)
-      node.switched = true
+      turnNode(node)
     }
   })
 }

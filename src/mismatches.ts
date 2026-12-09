@@ -80,9 +80,9 @@ export function readMismatches(layout: TubeMapLayout): ReadMismatch[] {
           seq: mm.seq,
           softClip:
             mm.type === 'insertion' &&
-            ((i === 0 && edit.pos === read.firstNodeOffset) ||
+            ((i === 0 && edit.pos === (read.firstNodeOffset ?? 0)) ||
               (i === entries.length - 1 &&
-                edit.pos === read.finalNodeCoverLength)),
+                edit.pos === (read.finalNodeCoverLength ?? 0))),
         })
       }
     })
