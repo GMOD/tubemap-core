@@ -162,7 +162,7 @@ A haplotype or a read; the read fields are those vg extracts.
 | `id` | a whole number | required | The track's id, which its shapes carry |
 | `name` | text | none | The track's name |
 | `sequence` | a list of node names | required | The nodes it steps on, in order; `-name` is a reverse visit. A haplotype or read that steps on none is left out |
-| `type` | `haplotype`, `read` | `haplotype` | Whether it is a haplotype or a read |
+| `type` | `haplotype`, `read` | `haplotype` | Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states |
 | `freq` | a number | none | How many haplotypes share the walk, which a frequency tube width and a band count |
 | `hidden` | `true`, `false` | `false` | Leave the haplotype out of the layout |
 | `sourceTrackID` | a whole number | required | The file it came from; reads stack by it, and the first haplotype's, track 0's, is the reference |

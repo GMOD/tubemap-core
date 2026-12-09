@@ -18,6 +18,7 @@ import {
   placeTubeMap,
   topologySpec,
 } from '../src/layout.ts'
+import { readMismatches } from '../src/mismatches.ts'
 
 import type { NodeWidth, TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
@@ -209,6 +210,33 @@ describe('layoutTubeMap', () => {
       .flatMap(t => t.path.filter(s => s.node === start.node).map(s => s.y!))
     expect(haplotypesThere).toHaveLength(2)
     expect(start.y).toBeGreaterThan(Math.max(...haplotypesThere))
+  })
+
+  it('takes a track passed among the reads for a read, whatever its type', () => {
+    const read: InputTrack = {
+      id: 10,
+      name: 'r1',
+      type: 'read',
+      sequence: ['1', '2'],
+      sourceTrackID: 1,
+      firstNodeOffset: 3,
+      finalNodeCoverLength: 1,
+      sequenceNew: [
+        {
+          nodeName: '1',
+          mismatches: [{ type: 'substitution', pos: 3, seq: 'A' }],
+        },
+        { nodeName: '2', mismatches: [] },
+      ],
+    }
+    const { type: _, ...untyped } = read
+    const typed = layoutTubeMap(nodes, tracks, [read])!
+    expect(typed.shapes.rectangles.some(r => r.type === 'read')).toBe(true)
+    expect(readMismatches(typed)).toHaveLength(1)
+    expect(layoutTubeMap(nodes, tracks, [untyped])).toEqual(typed)
+    expect(
+      layoutTubeMap(nodes, tracks, [{ ...read, type: 'haplotype' }]),
+    ).toEqual(typed)
   })
 
   it('draws tubes as wide as asked', () => {

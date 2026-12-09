@@ -156,6 +156,9 @@ headless rendering) are in its
   (`f770b10`)
 - An input track typed `read` no longer splices the wrong read and crashes lane
   assignment (`0e0eed4`)
+- A track passed among the reads is a read whatever its `type`. One with no
+  `type` drew as a haplotype, from 20 px before its first node to 20 px past its
+  last whatever its offsets, and `readMismatches` placed none of its edits
 - `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`)
 - The layout throws naming the track and the unknown node it visits; upstream
   fails later on `undefined` (`2f36cb8`)

@@ -571,6 +571,9 @@ function arrangeTopology(
   for (const track of state.tracks) {
     track.type ??= 'haplotype'
   }
+  for (const read of state.reads) {
+    read.type = 'read'
+  }
   state.trackForRuler = state.tracks.find(
     track => track.indexOfFirstBase !== undefined,
   )?.name

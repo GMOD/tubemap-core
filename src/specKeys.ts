@@ -233,7 +233,8 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   type: {
     takes: '`haplotype`, `read`',
     default: '`haplotype`',
-    description: 'Whether it is a haplotype or a read',
+    description:
+      'Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states',
   },
   freq: {
     takes: 'a number',
