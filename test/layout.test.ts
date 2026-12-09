@@ -1468,6 +1468,38 @@ describe('layoutTubeMap', () => {
     }
   })
 
+  describe('a bundle of more than five keeping its order', () => {
+    const bundle = (count: number, rise: number) =>
+      Array.from({ length: count }, (_, id): TrackCurve => ({
+        xStart: 0,
+        yStart: id * 7,
+        xEnd: 60,
+        yEnd: id * 7 + rise,
+        width: 7,
+        id,
+        type: 'read',
+        nodeStart: 1,
+        nodeEnd: 2,
+        orderStart: 0,
+        orderEnd: 1,
+      }))
+    const turns = (curves: TrackCurve[]) => {
+      const xs = curvePaths(curves, 'read').flatMap(c => controlsOf(c.path!))
+      return Math.max(...xs) - Math.min(...xs)
+    }
+
+    it.each([50, 200])(
+      'shears no more stepping %i px than one of its curves spreads alone',
+      rise => {
+        expect(turns(bundle(26, rise))).toBeCloseTo(turns(bundle(1, rise)), 6)
+      },
+    )
+
+    it('leaves a group of five spreading as its curves want', () => {
+      expect(turns(bundle(5, 50))).toBeGreaterThan(4 * turns(bundle(1, 50)))
+    })
+  })
+
   describe('coarsened haplotype bands', () => {
     const bandLabels = (
       alts: InputTrack[],
