@@ -158,6 +158,18 @@ describe('a spec the layout documents reads clean', () => {
   })
 })
 
+describe('docs/upgrading-to-6.0.md', () => {
+  it('shows only specs that read', () => {
+    const shown = [
+      ...readFileSync('docs/upgrading-to-6.0.md', 'utf8').matchAll(
+        /```json\n([\s\S]*?)```/g,
+      ),
+    ].map(([, json = '']): unknown => JSON.parse(json))
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.flatMap(problemsOf)).toEqual([])
+  })
+})
+
 describe("docs/spec.md's table of the tube-map dialect", () => {
   const rows = [
     ...(

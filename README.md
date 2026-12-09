@@ -98,6 +98,8 @@ const layout = layoutTubeMap(
   what it takes, its default and what it does
 - [Differences from upstream](docs/differences-from-upstream.md): what this
   package adds to and changes from sequenceTubeMap
+- [Upgrading to 6.0](docs/upgrading-to-6.0.md): what a caller of 5.x changes,
+  and what draws differently
 - [DEVELOPING.md](DEVELOPING.md): the checks, the golden tests and releasing
 
 ## See also
