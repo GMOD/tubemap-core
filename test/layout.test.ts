@@ -639,6 +639,46 @@ describe('layoutTubeMap', () => {
     ])
   })
 
+  // GRCh38 and 90 haplotypes through MICB to KIR3DL1, whose walks step back
+  // over tall stacks of lanes
+  it('gives a lane change right to left the room one left to right gets', () => {
+    const { nodes, tracks } = JSON.parse(
+      readFileSync(
+        new URL('fixtures/micb-kir3dl1.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { nodes: InputNode[]; tracks: InputTrack[] }
+    const layout = layoutTubeMap(nodes, tracks)!
+    const left: number[] = []
+    const right: number[] = []
+    layout.nodes.forEach(({ order, x, pixelWidth }) => {
+      if (order >= 0) {
+        left[order] = x
+        right[order] = Math.max(right[order] ?? -Infinity, x + pixelWidth)
+      }
+    })
+    const room = (rise: number) =>
+      40 + (rise <= 35 ? rise / 1.75 : 20 * Math.sqrt(rise / 35))
+    const steps = layout.tracks.flatMap(track =>
+      track.path.slice(1).flatMap((to, i) => {
+        const from = track.path[i]!
+        const gap = Math.max(from.order, to.order)
+        return Math.abs(to.order - from.order) === 1 && to.y !== from.y
+          ? [
+              {
+                backward: to.order < from.order,
+                cramped:
+                  left[gap]! - right[gap - 1]! + 1e-6 <
+                  room(Math.abs(to.y! - from.y!)),
+              },
+            ]
+          : []
+      }),
+    )
+    expect(steps.filter(step => step.backward).length).toBeGreaterThan(0)
+    expect(steps.filter(step => step.cramped)).toEqual([])
+  })
+
   it('leaves out a haplotype that steps on no node', () => {
     const none: InputTrack = {
       id: 2,

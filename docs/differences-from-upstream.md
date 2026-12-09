@@ -129,6 +129,9 @@ headless rendering) are in its
 - A read segment at y 0 counts as placed (`9724ea3`)
 - Read placement skips nodes without an order, so unreached nodes no longer get
   `contentHeight` NaN (`09b6b73`)
+- A lane change right to left widens the gap it crosses. Upstream widens the gap
+  left of the column it lands in, which left a tall step back as little as 40
+  px: 17 of 105 such steps in the bundled graphs were cramped, by up to 80 px
 
 ### Crashes and bad values
 

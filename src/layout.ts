@@ -2313,9 +2313,10 @@ function calculateExtraSpace(state: LayoutState): number[] {
         }
       } else {
         // TODO: Extra space should also be accounted when there are too many tracks curving at the nodes
-        fallAngleAdjustment[seg.order] = Math.max(
+        const gap = Math.max(seg.order, prevSeg.order)
+        fallAngleAdjustment[gap] = Math.max(
           riseExtra(Math.abs((seg.y ?? 0) - (prevSeg.y ?? 0))),
-          fallAngleAdjustment[seg.order]!,
+          fallAngleAdjustment[gap]!,
         )
       }
     }
