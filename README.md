@@ -6,6 +6,16 @@ words of bandage-core's
 [graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md),
 which GraphGenomeViewer, panbandage, pantubemap and ggtubemap share.
 
+The layout's input is a region of a pangenome graph: the nodes over a range of
+the reference and each haplotype's walk through them.
+
+- [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) writes walk files from a
+  GFA, with `--walks`, for a static web host to serve
+- [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js) reads a region of a
+  walk file by URL, in node and the browser
+- [pantubemap](https://github.com/GMOD/pantubemap) reads walk files with it and
+  draws them with this layout
+
 ```sh
 pnpm add @jbrowse/tubemap-core
 ```
@@ -51,15 +61,19 @@ const layout = layoutTubeMap(
 
 ## See also
 
+- [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix): indexes a GFA by genome
+  coordinate and writes the walk files
+- [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js): reads a region of
+  gfa-to-tabix's files by range request
 - [jbrowse-plugin-graphgenomeviewer](https://github.com/GMOD/jbrowse-plugin-graphgenomeviewer):
   JBrowse 2 plugin that browses these graphs by locus
 - [pantubemap](https://github.com/GMOD/pantubemap): our fork of the tube map app
 - [ggtubemap](https://github.com/GMOD/ggtubemap): tube maps as ggplot2 layers
 - [@jbrowse/bandage-core](https://github.com/GMOD/bandage-core): Bandage layout
   and drawing engine
-- [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): range-request reader
-  for `.gbz.db` databases
 - [Pangenome tutorials on jbrowse.org](https://jbrowse.org/jb2/docs/tutorials/#pangenomes)
+- [@gmod/gbz-base](https://github.com/GMOD/gbz-base-js): range-request reader
+  for `.gbz.db` databases, an older source of these graphs
 
 ## License
 
