@@ -299,6 +299,42 @@ describe('layoutTubeMap', () => {
     expect(layout.reads.map(r => r.sequence)).toEqual([['a']])
   })
 
+  it('merges nodes under a read whose sequenceNew lists only the visits with mismatches', () => {
+    const read: InputTrack = {
+      id: 9,
+      type: 'read',
+      sequence: ['a', 'b', '1', '2', '4'],
+      sourceTrackID: 1,
+      finalNodeCoverLength: 2,
+      sequenceNew: [
+        {
+          nodeName: 'b',
+          mismatches: [{ type: 'deletion', pos: 1, length: 1 }],
+        },
+        {
+          nodeName: '4',
+          mismatches: [{ type: 'substitution', pos: 0, seq: 'G' }],
+        },
+      ],
+    }
+    const base = (layout: TubeMapLayout, name: string, pos: number) =>
+      getXCoordinateOfBaseWithinNode(
+        layout.nodes[layout.nodeMap.get(name)!]!,
+        pos,
+      )
+    const plain = layoutTubeMap(run, runTracks, [read])!
+    expect(readMismatches(plain).map(({ type, x }) => [type, x])).toEqual([
+      ['deletion', base(plain, 'b', 1)],
+      ['substitution', base(plain, '4', 0)],
+    ])
+    const merged = layoutTubeMap(run, runTracks, [read], { transform: MERGE })!
+    expect(merged.reads[0]!.sequence).toEqual(['a', '2', '4'])
+    expect(readMismatches(merged).map(({ type, x }) => [type, x])).toEqual([
+      ['deletion', base(merged, 'a', 3)],
+      ['substitution', base(merged, '4', 0)],
+    ])
+  })
+
   it('merges nodes under a reverse read that has no sequenceNew', () => {
     const layout = layoutTubeMap(
       run,

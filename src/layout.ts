@@ -3356,9 +3356,7 @@ function mergeNodes(state: LayoutState): void {
   // before it, a reverse one into the visit after it.
   state.reads.forEach(read => {
     const { sequence } = read
-    const entries =
-      read.sequenceNew ??
-      sequence.map(nodeName => ({ nodeName, mismatches: [] as Mismatch[] }))
+    const mismatchesAt = mismatchesByVisit(sequence, read.sequenceNew)
     const shift = (nodeName: string): number => {
       const index = Math.abs(visit(nodeName))
       return isReverse(nodeName)
@@ -3375,7 +3373,7 @@ function mergeNodes(state: LayoutState): void {
     let carried: Mismatch[] = []
     sequence.forEach((nodeName, i) => {
       const index = Math.abs(visit(nodeName))
-      const { mismatches } = entries[i]!
+      const mismatches = mismatchesAt[i]!
       const by = shift(nodeName)
       mismatches.forEach(mismatch => {
         mismatch.pos += by
@@ -3421,6 +3419,29 @@ function mergeNodes(state: LayoutState): void {
     }
   }
   state.nodes.length = kept
+}
+
+// each entry belongs to the next visit of its node, as readMismatches has it
+function mismatchesByVisit(
+  sequence: readonly string[],
+  entries: readonly ReadSequenceEntry[] = [],
+) {
+  const byVisit = sequence.map((): Mismatch[] => [])
+  let from = 0
+  for (const { nodeName, mismatches } of entries) {
+    let at = from
+    while (
+      at < sequence.length &&
+      forward(sequence[at]!) !== forward(nodeName)
+    ) {
+      at += 1
+    }
+    if (at < sequence.length) {
+      byVisit[at]!.push(...mismatches)
+      from = at + 1
+    }
+  }
+  return byVisit
 }
 
 function mergeableWithPred(

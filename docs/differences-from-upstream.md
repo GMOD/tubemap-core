@@ -173,7 +173,10 @@ headless rendering) are in its
 - A track passed among the reads is a read whatever its `type`. One with no
   `type` drew as a haplotype, from 20 px before its first node to 20 px past its
   last whatever its offsets, and `readMismatches` placed none of its edits
-- `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`)
+- `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`), and one whose
+  `sequenceNew` lists only some of its visits, each entry going to the next
+  visit of its node as `readMismatches` places it. Upstream reads the entries by
+  position and fails on the first visit past them
 - The layout throws naming the track and the unknown node it visits; upstream
   fails later on `undefined` (`2f36cb8`)
 - A haplotype that steps on no node is left out, as a read that steps on none
