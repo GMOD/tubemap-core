@@ -23,6 +23,9 @@ const MERGE: TubeMapSpec = { transform: [{ type: 'merge' }] }
 const BASE_PER_CHARACTER: TubeMapSpec = {
   nodes: { encoding: { width: { scale: { type: 'identity' } } } },
 }
+const LINEAR: TubeMapSpec = {
+  nodes: { encoding: { width: { scale: { type: 'linear' } } } },
+}
 const UNBANDED: readonly TubeMapSpec[] = [
   {},
   MERGE,
@@ -306,37 +309,37 @@ describe.each(seeds)('graph %i', seed => {
     )
   })
 
-  describe.each([BASE_PER_CHARACTER, { ...BASE_PER_CHARACTER, ...MERGE }])(
-    'at a base per character, under %j',
-    spec => {
-      // log widths let a read end in a node's 4 px padding and stub over its neighbor
-      it('gives the reads of a node rows or stretches of their own, in every panel', () => {
-        const topology = layoutTopology(nodes, tracks, reads, spec)!
-        expect(readsDrawnOverEachOther(placeTubeMap(topology, spec))).toEqual(
-          [],
-        )
-        for (const field of FACET_FIELDS) {
-          expect(
-            placeFacets(topology, {
-              facet: { field },
-              walks: LIFTED,
-            }).panels.flatMap(panel => readsDrawnOverEachOther(panel.layout)),
-          ).toEqual([])
-        }
-      })
+  describe.each([
+    {},
+    MERGE,
+    LINEAR,
+    BASE_PER_CHARACTER,
+    { ...BASE_PER_CHARACTER, ...MERGE },
+  ])('reads under %j', spec => {
+    it('gives the reads of a node rows or stretches of their own, in every panel', () => {
+      const topology = layoutTopology(nodes, tracks, reads, spec)!
+      expect(readsDrawnOverEachOther(placeTubeMap(topology, spec))).toEqual([])
+      for (const field of FACET_FIELDS) {
+        expect(
+          placeFacets(topology, {
+            facet: { field },
+            walks: LIFTED,
+          }).panels.flatMap(panel => readsDrawnOverEachOther(panel.layout)),
+        ).toEqual([])
+      }
+    })
 
-      it('draws each read end and edit over the base its input states', () => {
-        const drawn = basesDrawnOver(
-          layoutTubeMap(nodes, tracks, reads, spec)!,
-          graph,
+    it('draws each read end and edit over the base its input states', () => {
+      const drawn = basesDrawnOver(
+        layoutTubeMap(nodes, tracks, reads, spec)!,
+        graph,
+      )
+      const stated = basesStated(graph)
+      if (drawn) {
+        expect(drawn).toEqual(
+          new Map([...drawn.keys()].map(id => [id, stated.get(id)])),
         )
-        const stated = basesStated(graph)
-        if (drawn) {
-          expect(drawn).toEqual(
-            new Map([...drawn.keys()].map(id => [id, stated.get(id)])),
-          )
-        }
-      })
-    },
-  )
+      }
+    })
+  })
 })

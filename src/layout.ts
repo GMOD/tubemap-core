@@ -2831,11 +2831,21 @@ function generateSVGShapesFromPath(state: LayoutState): void {
     }
     const exitX = (seg: Segment) =>
       seg.isForward ? orderEndX[seg.order]! : orderStartX[seg.order]!
+    const beyond = (isForward: boolean, ...xs: number[]) =>
+      isForward ? Math.max(...xs) : Math.min(...xs)
+    const band = isBandId(id)
+    const last = path[path.length - 1]!
+    const endX = band
+      ? exitX({ ...last, isForward: !last.isForward })
+      : type === 'read'
+        ? readBaseX(state, last, track.finalNodeCoverLength ?? 0)
+        : exitX(last) + (last.isForward ? 20 : -20)
 
     const first = path[0]!
     let yStart = first.y!
-    let xStart =
-      type === 'read'
+    let xStart = band
+      ? exitX(first)
+      : type === 'read'
         ? readBaseX(state, first, track.firstNodeOffset ?? 0)
         : first.isForward
           ? orderStartX[first.order]! - 20
@@ -2847,15 +2857,23 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       if (seg.y === yStart) {
         continue
       }
-      const xEnd = exitX(prev)
+      const step = seg.order - prev.order
+      const crosses = step === 1 || step === -1
+      const readEnds = type === 'read' && seg === last
+      const xEnd = beyond(
+        prev.isForward,
+        exitX(prev),
+        xStart,
+        ...(readEnds && !crosses ? [endX] : []),
+      )
       if (xEnd !== xStart) {
         rectangle(xStart, xEnd, yStart, prev.isForward)
       }
       const yEnd = seg.y!
-      const step = seg.order - prev.order
-      if (step === 1 || step === -1) {
-        const xNext =
+      if (crosses) {
+        const entryX =
           step === 1 ? orderStartX[seg.order]! : orderEndX[seg.order]!
+        const xNext = readEnds ? beyond(step === -1, entryX, endX) : entryX
         state.shapes.curves.push({
           xStart: step === 1 ? xEnd : xEnd + 1,
           yStart,
@@ -2887,12 +2905,9 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       yStart = yEnd
     }
 
-    const last = path[path.length - 1]!
-    const xEnd =
-      type === 'read'
-        ? readBaseX(state, last, track.finalNodeCoverLength ?? 0)
-        : exitX(last) + (last.isForward ? 20 : -20)
-    rectangle(xStart, xEnd, yStart, last.isForward)
+    if (endX !== xStart) {
+      rectangle(xStart, endX, yStart, last.isForward)
+    }
   })
 }
 

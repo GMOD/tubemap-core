@@ -198,6 +198,12 @@ headless rendering) are in its
 - A lane change right to left widens the gap it crosses. Upstream widens the gap
   left of the column it lands in, which left a tall step back as little as 40
   px: 17 of 105 such steps in the bundled graphs were cramped, by up to 80 px
+- A read leaves a node from its first base when that lies past where tracks
+  leave the node, and arrives at its last base when that lies short of where
+  they enter. A node's bases run 4 px past those points each side, so upstream
+  drew such a read back over the base before it: under a linear width, where a
+  short node is 0 px wide, it covered the read ending there. Bands leave and
+  enter nodes where tubes do, with no stub drawn back into either node
 
 ### Crashes and bad values
 

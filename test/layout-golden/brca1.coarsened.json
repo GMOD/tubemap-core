@@ -15,10 +15,8 @@
     {"id":0,"type":"haplotype","width":15,"reverse":false}
   ],
   "rectangles": [
-    {"xStart":826,"yStart":95,"xEnd":830,"yEnd":150.57696037475472,"id":1000000002,"type":"read"},
-    {"xStart":924.8571428571429,"yStart":95,"xEnd":928.8571428571429,"yEnd":150.57696037475472,"id":1000000002,"type":"read"},
-    {"xStart":830,"yStart":35,"xEnd":873.4285714285714,"yEnd":94,"id":1000000000,"type":"read"},
-    {"xStart":881.4285714285714,"yStart":35,"xEnd":924.8571428571429,"yEnd":94,"id":1000000001,"type":"read"},
+    {"xStart":826,"yStart":35,"xEnd":877.4285714285714,"yEnd":94,"id":1000000000,"type":"read"},
+    {"xStart":877.4285714285714,"yStart":35,"xEnd":928.8571428571429,"yEnd":94,"id":1000000001,"type":"read"},
     {"xStart":0,"yStart":20,"xEnd":2359.857142857143,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [
