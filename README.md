@@ -6,22 +6,61 @@ words of bandage-core's
 [graph grammar](https://github.com/GMOD/bandage-core/blob/main/agent-docs/graph-grammar.md),
 which GraphGenomeViewer, panbandage, pantubemap and ggtubemap share.
 
-The layout's input is a region of a pangenome graph: the nodes over a range of
-the reference and each haplotype's walk through them.
-
-- [gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) writes walk files from a
-  GFA, with `--walks`, for a static web host to serve
-- [@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js) reads a region of a
-  walk file by URL, in node and the browser
-- [pantubemap](https://github.com/GMOD/pantubemap) reads walk files with it and
-  draws them with this layout
-
 ```sh
 pnpm add @jbrowse/tubemap-core
 ```
 
 Versions 0.1.0 and 0.2.0 also went out as `@gmod/tubemap-core`, which is
 deprecated; install this name instead.
+
+## A region of a walk file
+
+The layout's input is a region of a pangenome graph: the nodes over a range of
+the reference and each haplotype's walk through them.
+[gfa-to-tabix](https://github.com/GMOD/gfa-to-tabix) writes walk files from a
+GFA, with `--walks`, for a static web host to serve, and
+[@gmod/gfa-tabix](https://github.com/GMOD/gfa-tabix-js) reads a region of one by
+URL, in node and the browser.
+
+```ts
+import { WalkFile } from '@gmod/gfa-tabix'
+import { layoutTubeMap } from '@jbrowse/tubemap-core'
+
+const file = new WalkFile({
+  walksUrl:
+    'https://jbrowse.org/demos/hprc/hprc-v2.1-mc-grch38-f8.GRCh38.walks.gz',
+})
+const { tables } = await file.getGraphForRange('chr6', 31_500_699, 31_500_949, {
+  haplotypes: ['HG00097', 'HG00133'],
+})
+const { nodes, walks } = tables
+
+const layout = layoutTubeMap(
+  Array.from(nodes.names, (name, i) => ({
+    name,
+    sequenceLength: nodes.lengths[i],
+  })),
+  walks.names.map((name, w) => ({
+    id: w,
+    name,
+    sourceTrackID: 0,
+    sequence: Array.from(
+      walks.steps.subarray(walks.offsets[w], walks.offsets[w + 1]),
+      (node, k) =>
+        `${walks.reversed[walks.offsets[w] + k] ? '-' : ''}${nodes.names[node]}`,
+    ),
+  })),
+)
+```
+
+- The walk file is the HPRC release 2.1 graph on GRCh38, which jbrowse.org hosts
+- The range is 0-based and half-open, as in BED
+- `tables` lists the reference's walk first, and track 0 is the reference
+- A walk's steps are its track's `sequence`, with `-name` for a reversed step
+- [pantubemap](https://github.com/GMOD/pantubemap) reads walk files this way,
+  and merges walks that take the same steps into one track with a `freq`
+
+## Nodes and tracks by hand
 
 ```ts
 import { layoutTubeMap } from '@jbrowse/tubemap-core'
