@@ -1,3 +1,9 @@
+## [6.3.0](https://github.com/GMOD/tubemap-core/compare/v6.2.0...v6.3.0) (2026-12-09)
+
+### Other Changes
+
+- Read lanes rank by the node at the left end of their run, the side the left-to-right sweep has already placed, and a read's row on a node ranks by the node or lane it meets in the column to its left, where gap lanes put the read that left a node earliest on top while nodes ranked entering reads the other way, lanes leaving a node leftward were flipped against its rows, and a read starting on a node could be pushed below one entering beside it, so reads between the same two places crossed in an X (23 of 1000 fuzzed graphs, 243 crossings in the chrM facet's panel 42) ([16eb0f5](https://github.com/GMOD/tubemap-core/commit/16eb0f5c775ab5018b944c7abe8311e54ef404fc))
+
 ## [6.2.0](https://github.com/GMOD/tubemap-core/compare/v6.1.0...v6.2.0) (2026-12-09)
 
 ### Documentation
