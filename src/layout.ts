@@ -283,7 +283,8 @@ export interface TubeMapTopology {
   nodes: readonly TopologyNode[]
   // the visible haplotypes, track 0 read left to right
   tracks: readonly TopologyTrack[]
-  // every primary alignment that shares a node with a track, unfiltered
+  // every primary alignment that shares a node with a track, or with a read
+  // kept here, unfiltered
   reads: readonly TopologyTrack[]
   nodeMap: ReadonlyMap<string, number>
   maxOrder: number
@@ -1942,10 +1943,8 @@ function compactOrders(orders: readonly number[]): number[] {
 function generateNodeOrder(state: LayoutState): void {
   let modifiedSequence: number[]
   let currentOrder: number
-  let rightIndex: number | null
   let leftIndex: number
   let minOrder = 0
-  const tracksAndReads = state.tracks.concat(state.reads)
   const reachability: ReachabilityScratch = {
     stamp: new Int32Array(state.nodes.length),
     generation: 0,
@@ -1961,24 +1960,9 @@ function generateNodeOrder(state: LayoutState): void {
     node.order = undefined
   })
 
-  generateNodeOrderOfSingleTrack(state, state.tracks[0]!.indexSequence)
-
-  for (let i = 1; i < tracksAndReads.length; i += 1) {
-    rightIndex = generateNodeOrderTrackBeginning(
-      state,
-      tracksAndReads[i]!.indexSequence,
-    )
-    if (rightIndex === null) {
-      if (i < state.tracks.length) {
-        generateNodeOrderOfSingleTrack(state, tracksAndReads[i]!.indexSequence)
-      } else {
-        tracksAndReads.splice(i, 1)
-        state.reads.splice(i - state.tracks.length, 1)
-        i -= 1
-      }
-      continue
-    }
-    modifiedSequence = uninvert(tracksAndReads[i]!.indexSequence)
+  const orderFrom = (sequence: number[], firstOrderedIndex: number) => {
+    let rightIndex = firstOrderedIndex
+    modifiedSequence = uninvert(sequence)
 
     while (rightIndex < modifiedSequence.length) {
       // move right until the end of the sequence
@@ -2013,7 +1997,7 @@ function generateNodeOrder(state: LayoutState): void {
           }
         } else {
           if (
-            tracksAndReads[i]!.indexSequence[rightIndex]! >= 0 &&
+            sequence[rightIndex]! >= 0 &&
             !isSuccessor(
               state,
               modifiedSequence[rightIndex]!,
@@ -2031,7 +2015,7 @@ function generateNodeOrder(state: LayoutState): void {
           } else {
             // real reversal
             if (
-              tracksAndReads[i]!.indexSequence[leftIndex]! < 0 ||
+              sequence[leftIndex]! < 0 ||
               (state.nodes[modifiedSequence[leftIndex + 1]!]!.degree < 2 &&
                 state.nodeOrders[modifiedSequence[rightIndex]!]! <
                   state.nodeOrders[modifiedSequence[leftIndex]!]!)
@@ -2047,7 +2031,7 @@ function generateNodeOrder(state: LayoutState): void {
         }
       } else {
         // right segment to the right of last anchor
-        if (tracksAndReads[i]!.indexSequence[leftIndex]! >= 0) {
+        if (sequence[leftIndex]! >= 0) {
           // elongate towards the right
           currentOrder = state.nodeOrders[modifiedSequence[leftIndex]!]! + 1
           for (let j = leftIndex + 1; j < modifiedSequence.length; j += 1) {
@@ -2072,6 +2056,28 @@ function generateNodeOrder(state: LayoutState): void {
       }
     }
   }
+  const orderAlong = (sequence: number[]) => {
+    const firstOrderedIndex = generateNodeOrderTrackBeginning(state, sequence)
+    if (firstOrderedIndex !== null) {
+      orderFrom(sequence, firstOrderedIndex)
+    }
+    return firstOrderedIndex !== null
+  }
+
+  generateNodeOrderOfSingleTrack(state, state.tracks[0]!.indexSequence)
+  for (const track of state.tracks.slice(1)) {
+    if (!orderAlong(track.indexSequence)) {
+      generateNodeOrderOfSingleTrack(state, track.indexSequence)
+    }
+  }
+  let unordered: readonly Track[] = state.reads
+  for (let orderedAny = true; orderedAny;) {
+    const left = unordered.filter(read => !orderAlong(read.indexSequence))
+    orderedAny = left.length < unordered.length
+    unordered = left
+  }
+  const unreached = new Set(unordered)
+  state.reads = state.reads.filter(read => !unreached.has(read))
 
   if (minOrder < 0) {
     increaseOrderForAllNodes(state, -minOrder)

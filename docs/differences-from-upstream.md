@@ -145,6 +145,10 @@ headless rendering) are in its
   first base to its right, which drew a read that crosses an inversion
   breakpoint over the read starting under it, and one band over another where
   both met the same edge of a node
+- A read is kept when any chain of reads connects it to a node a haplotype
+  visits, in whatever order the reads come. Upstream drops a read none of whose
+  nodes is ordered when its turn comes, so a read on nodes that only a later
+  read reaches was left out, and its nodes with it
 - A lane change right to left widens the gap it crosses. Upstream widens the gap
   left of the column it lands in, which left a tall step back as little as 40
   px: 17 of 105 such steps in the bundled graphs were cramped, by up to 80 px

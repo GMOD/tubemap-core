@@ -392,6 +392,41 @@ describe('layoutTubeMap', () => {
     expectFiniteGeometry(layout)
   })
 
+  it('keeps a read that only other reads connect to the haplotypes, in whatever order they come', () => {
+    const offshoot: InputNode[] = [
+      ...nodes,
+      { name: 'X', seq: 'ACGT' },
+      { name: 'Y', seq: 'ACGT' },
+      { name: 'Z', seq: 'ACGT' },
+      { name: 'apart', seq: 'ACGT' },
+    ]
+    const reads: InputTrack[] = [
+      { name: 'outer', sequence: ['Y', 'Z'] },
+      { name: 'inner', sequence: ['X', 'Y'] },
+      { name: 'bridge', sequence: ['4', 'X'] },
+      { name: 'lone', sequence: ['apart'] },
+    ].map((read, i) => ({
+      ...read,
+      id: 10 + i,
+      type: 'read',
+      sourceTrackID: 1,
+    }))
+    const placed = (given: InputTrack[]) => {
+      const layout = layoutTubeMap(offshoot, tracks, given)!
+      return {
+        reads: layout.reads.map(read => read.name).sort(),
+        orders: Object.fromEntries(
+          layout.nodes.flatMap(({ name, order }) => [[name, order] as const]),
+        ),
+      }
+    }
+    const forward = placed(reads)
+    expect(forward.reads).toEqual(['bridge', 'inner', 'outer'])
+    expect(forward.orders.apart).toBe(-1)
+    expect(forward.orders.Z).toBeGreaterThan(forward.orders.X!)
+    expect(placed(reads.toReversed())).toEqual(forward)
+  })
+
   it('names the track and node when a track visits a node it was not given', () => {
     expect(() =>
       layoutTubeMap(
