@@ -77,11 +77,11 @@ export type NodeWidth =
 
 // A haplotype tube's width. By a value, every tube that wide, frequencies
 // unread. By `frequency` under a log scale, sequenceTubeMap's (ln f + 1) × 4
-// px, and `invalid` px (15) for a tube with no frequency. Frequencies none of
-// which is above 1 are vg's placeholders, not counts, so they count as none
-// and every tube draws `invalid`, as sequenceTubeMap draws them. Under a
-// linear scale, `domain[1]` haplotypes to `range[1]` px (unset, 15 px a
-// haplotype), so widths compare as counts.
+// px, and `invalid` px (15) for a tube with no frequency. Where each tube has
+// a frequency and none is above 1 they are vg's placeholders, not counts, and
+// every tube draws `invalid`, as sequenceTubeMap draws them. Under a linear
+// scale, `domain[1]` haplotypes to `range[1]` px (unset, 15 px a haplotype), so
+// widths compare as counts.
 export type TubeWidth =
   | { value: number }
   | { field: 'frequency'; scale?: { type?: 'log'; invalid?: number } }
@@ -203,8 +203,9 @@ export interface TubeMapLayout {
    */
   shapes: TrackShapes
   /**
-   * The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order`
-   * and the `tracks` through each. Indexed from 1, with a hole at 0
+   * Every node given, indexed from 1, with a hole at 0. One a visible track or
+   * a read reaches is placed, with `order` 0 or more, `x`, `y`, `pixelWidth`,
+   * `contentHeight` and the `tracks` through it; any other has `order` -1
    *
    * A signed index is an oriented visit, and 0 has no sign
    */

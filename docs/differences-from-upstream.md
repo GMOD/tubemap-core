@@ -112,9 +112,9 @@ headless rendering) are in its
 - `curvePaths({ gapWidth })` judges steepness at the width of a gap in a
   squeezed drawing, and gives the reference curves in a group the spread they
   need before the other curves (`a28d63d`)
-- Read placement lets two reads that touch end to start share a row (`+1 <=` in
-  place of `+1 <`), so a 1 bp bubble no longer forces a new row (viewer
-  `8ac3c01`)
+- A read that ends in a node and one that starts in it share a row when one base
+  or more lies between them, where upstream wants two, so the bands either side
+  of a 1 bp node share a row (viewer `8ac3c01`)
 
 ## Upstream bugs fixed here
 
@@ -144,6 +144,11 @@ headless rendering) are in its
 - The unreachable-node sentinel pass and the order copy-back run here.
   Upstream's `new Array(n)` is all holes, which `forEach` skips, so neither ran
   (viewer `72f9e82`)
+- A node whose order is raised to clear a new stretch of a track raises the
+  predecessors to its right as well as the successors, as upstream's comment
+  says. Upstream's test for a predecessor reads `order` off a node index, which
+  is never true, so none moves; raising them reorders 53 nodes of the bundled
+  LPA repeat unmerged, and 3 of 1,500 random graphs
 - Read comparators are symmetric (viewer `72f9e82`) and order nodeless segments
   transitively (`8cccccd`)
 - A read segment at y 0 counts as placed (`9724ea3`)

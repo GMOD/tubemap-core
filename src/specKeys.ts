@@ -159,7 +159,7 @@ export const NODE_WIDTHS: readonly VariantDoc<NodeWidth>[] = [
 export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
   {
     spec: { field: 'frequency' },
-    description: `The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no frequency, or for every tube when no frequency is above 1, vg's placeholders`,
+    description: `The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no frequency, and for every tube when each has a frequency and none is above 1, vg's placeholders`,
   },
   {
     spec: { field: 'frequency', scale: { type: 'log', invalid: 10 } },
@@ -268,7 +268,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
     takes: 'a list of `{ nodeName, mismatches }`',
     default: 'none',
     description:
-      "A read's mismatches on each node, which `readMismatches` places",
+      "A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out",
   },
   firstNodeOffset: {
     takes: 'bases',

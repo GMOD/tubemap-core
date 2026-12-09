@@ -18,6 +18,20 @@ const documented = readFileSync('docs/layout.md', 'utf8')
     ),
   )
 
+test('docs/layout.md outlines only the nodes that are placed', () => {
+  const examples = [
+    ...readFileSync('docs/layout.md', 'utf8').matchAll(/```ts\n([\s\S]*?)```/g),
+  ].flatMap(([, code = '']) =>
+    code.includes('nodeOutlinePath(node)') ? [code] : [],
+  )
+  expect(examples.length).toBeGreaterThan(0)
+  for (const code of examples) {
+    expect(code).toMatch(
+      /if \(node\.order >= 0\) \{[^}]*nodeOutlinePath\(node\)/,
+    )
+  }
+})
+
 test('docs/layout.md has a row for every field of TubeMapLayout, and for no other', () => {
   expect(sorted(documented)).toEqual(
     sorted(

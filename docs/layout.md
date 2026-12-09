@@ -14,7 +14,7 @@ Auto-generated from the TSDoc of `TubeMapLayout`'s members in [`src/layout.ts`](
 | Field | Holds |
 | --- | --- |
 | `shapes` | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes), `corners` and `verticalRectangles` (inversions). Each shape has coordinates and its track's `id` |
-| `nodes` | The placed nodes, with `x`, `y`, `pixelWidth`, `contentHeight`, `order` and the `tracks` through each. Indexed from 1, with a hole at 0 |
+| `nodes` | Every node given, indexed from 1, with a hole at 0. One a visible track or a read reaches is placed, with `order` 0 or more, `x`, `y`, `pixelWidth`, `contentHeight` and the `tracks` through it; any other has `order` -1 |
 | `tracks` | The haplotype tracks and placed reads, each with its `path` and `width`. A shape's `id` matches its track's `id` |
 | `reads` | The placed reads alone. A part drawn with `stat: 'band'` puts its bands here instead, the haplotypes' before the reads or their bands |
 | `bounds` | `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG `viewBox` from it |
@@ -47,6 +47,10 @@ layout.shapes.rectangles[0]
   through an inversion does, so a renderer can draw direction marks
 - `layout.nodes` has a hole at index 0, so iterate it with `forEach` or
   `filter`, not `for...of` or `find`
+- `layout.nodes` holds every node given. A node is placed when a visible track
+  or a read reaches it: its `order` is 0 or more and it has an `x` and a `y`. A
+  node none reaches has `order` -1 and neither, so draw the nodes whose `order`
+  is 0 or more
 
 ### Drawing the layout
 
@@ -76,7 +80,11 @@ for (const c of curvePaths(layout.shapes.curves, 'haplotype')) {
   parts.push(`<path d="${c.path}" fill="${colors[c.id]}"/>`)
 }
 layout.nodes.forEach(node => {
-  parts.push(`<path d="${nodeOutlinePath(node)}" fill="none" stroke="black"/>`)
+  if (node.order >= 0) {
+    parts.push(
+      `<path d="${nodeOutlinePath(node)}" fill="none" stroke="black"/>`,
+    )
+  }
 })
 const svg = `<svg xmlns="http://www.w3.org/2000/svg"
   viewBox="${minX - 10} ${minY - 10} ${maxX - minX + 20} ${maxY - minY + 20}">

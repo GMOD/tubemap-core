@@ -264,6 +264,23 @@ describe('layoutTubeMap', () => {
     ).toEqual(typed)
   })
 
+  it('draws every tube 15 px where each has a frequency and none is above 1, and a counted tube 4 px beside one with none', () => {
+    const widths = (freqs: (number | undefined)[]) =>
+      layoutTubeMap(
+        nodes,
+        tracks.map((track, i) => ({
+          ...track,
+          ...(freqs[i] !== undefined && { freq: freqs[i] }),
+        })),
+      )!
+        .tracks.toSorted((a, b) => a.id - b.id)
+        .map(track => track.width)
+    expect(widths([1, 1])).toEqual([15, 15])
+    expect(widths([1, 0])).toEqual([15, 15])
+    expect(widths([1, undefined])).toEqual([4, 15])
+    expect(widths([1, 3])).toEqual([4, 8])
+  })
+
   it('draws tubes as wide as asked', () => {
     const layout = layoutTubeMap(nodes, tracks, [], {
       transform: MERGE,
@@ -720,6 +737,19 @@ describe('layoutTubeMap', () => {
         read(11, ['2', '3'], 10, 5),
       ])
       expect(starts).toBe(ends)
+    })
+
+    it('wants a base between a read that ends and the one that starts after it', () => {
+      const touching = rows([
+        read(10, ['1', '2'], 2, 4),
+        read(11, ['2', '3'], 4, 5),
+      ])
+      expect(new Set(touching).size).toBe(2)
+      const apart = rows([
+        read(10, ['1', '2'], 2, 4),
+        read(11, ['2', '3'], 5, 5),
+      ])
+      expect(new Set(apart).size).toBe(1)
     })
 
     it('keeps a read that ends on a reverse visit off the row of one starting under it', () => {

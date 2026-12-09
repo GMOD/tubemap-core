@@ -116,7 +116,7 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 
 | Value | Draws |
 | --- | --- |
-| `{"field":"frequency"}` | The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and `invalid` px (15 unset) for a tube with no frequency, or for every tube when no frequency is above 1, vg's placeholders |
+| `{"field":"frequency"}` | The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and `invalid` px (15 unset) for a tube with no frequency, and for every tube when each has a frequency and none is above 1, vg's placeholders |
 | `{"field":"frequency","scale":{"type":"log","invalid":10}}` | The log scale, with 10 px for a tube with no frequency |
 | `{"field":"frequency","scale":{"type":"linear","domain":[0,1],"range":[0,15]}}` | Linear: `domain[1]` haplotypes to `range[1]` px, unset 15 px a haplotype, so widths compare as counts |
 | `{"value":6}` | Every tube 6 px, frequencies unread |
@@ -168,7 +168,7 @@ A haplotype or a read; the read fields are those vg extracts.
 | `sourceTrackID` | a whole number | required | The file it came from; reads stack by it, and the first haplotype's, track 0's, is the reference |
 | `indexOfFirstBase` | a whole number | none | The coordinate of its first base, which makes it the ruler's track |
 | `isCompletelyReverse` | `true`, `false` | none | Carried through for the host; the layout does not read it |
-| `sequenceNew` | a list of `{ nodeName, mismatches }` | none | A read's mismatches on each node, which `readMismatches` places |
+| `sequenceNew` | a list of `{ nodeName, mismatches }` | none | A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out |
 | `firstNodeOffset` | bases | `0` | Where a read starts in its first node |
 | `finalNodeCoverLength` | bases | `0` | How far a read covers its last node |
 | `mapping_quality` | a number | none | A read's mapping quality, which `reads.filter` tests |
