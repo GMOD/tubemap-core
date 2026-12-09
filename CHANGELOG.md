@@ -1,3 +1,18 @@
+## [6.2.0](https://github.com/GMOD/tubemap-core/compare/v6.1.0...v6.2.0) (2026-12-09)
+
+### Documentation
+
+- Docs/spec.md's dialect table lists $schema among the words the two readers share, since bandage-core 28.0.0 carries the key as this layout does, where the table had it as this layout's own and bandage-core's reader refusing it ([ce2ec60](https://github.com/GMOD/tubemap-core/commit/ce2ec6054dee179d3166c7376e8275b7410ec979))
+
+### Other Changes
+
+- The layout turns every haplotype stored back to front to run with the reference before it orders the nodes, so neither columns nor lanes depend on which way the graph stores a walk, where it turned them only for banding and a back-to-front walk took columns counted backwards: 529 of 630 fuzzed drawings changed when one walk was stored the other way, and on MICB-KIR3DL1 seven haplotypes drew apart from the seven that store the same walk forward ([a96d480](https://github.com/GMOD/tubemap-core/commit/a96d4806c7b74f6f02dd1f8b596136dddf3aff3c))
+- A read leaves a node from its first base when that lies past where tracks leave the node, and arrives at its last base, through a curve or a turnaround, when that lies short of where they enter, where it drew back over the 4 px a node's bases run past those points and covered a read ending there: 14 of 1,200 fuzzed graphs under a linear width, whose short nodes are 0 px wide ([d136836](https://github.com/GMOD/tubemap-core/commit/d136836da0378c0432d553b5ed6ac17354177fc9))
+- The layout never turns the ruler track, whose coordinates follow its stored order, where a ruler stored back to front on a track after the first was turned and its coordinates ran mirrored; a walk sharing no node with the reference reads the way the haplotypes settled before it walk its nodes, where a contig fragment inside an insertion was turned by node index against the haplotypes it shares; and a reference that visits a node twice is followed along the copy the walk is on ([b2b5d70](https://github.com/GMOD/tubemap-core/commit/b2b5d709a2cf64d3fab5927da7069cd6c6a841f3))
+- The read curves of one gap turn between the innermost of their ends and run straight along their own lanes to their own, where d136836 let a read leaving from a base past the others, or arriving short of them, sort to the front of its group and fan over its own span, so neighbouring curves crossed by up to 170 px² in brca1 and in 7 of 60 fuzzed graphs ([c657c01](https://github.com/GMOD/tubemap-core/commit/c657c01fc261c1b0415ebc83b8b29452bd454ab8))
+- A band panel keeps the orientation the whole view gives each haplotype, where bandHaplotypes oriented each panel's subset again and could turn a contig the whole view had settled by a haplotype outside the panel; the ruler is turned like any haplotype, its isCompletelyReverse flipped, which both hosts already read to walk a ruler from its stored first step, where b2b5d70 kept it as stored and every band ran reverse against a back-to-front ruler after the first track ([a51e30b](https://github.com/GMOD/tubemap-core/commit/a51e30b51221403a2848b0a4c1cd68f60e118e67))
+- The layout refuses a track or read whose id is 1,000,000,000 or more, the ids that name bands, where such a read under banded tubes took the first band's id and drew edge to edge as that band, and hosts asking isBandId labelled it one ([fee8910](https://github.com/GMOD/tubemap-core/commit/fee8910a256ee61372336cb0e443b5cd31b54ce6))
+
 ## [6.1.0](https://github.com/GMOD/tubemap-core/compare/v6.0.0...v6.1.0) (2026-12-09)
 
 ### Documentation
