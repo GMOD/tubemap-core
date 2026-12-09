@@ -6,8 +6,8 @@ import { groupBy } from './groupBy.ts'
 
 import type { Node, TrackCurve, TrackType } from './types.ts'
 
-function compareCurvesByXYStartValue(a: TrackCurve, b: TrackCurve): number {
-  return b.xStart - a.xStart || a.yStart - b.yStart
+function compareLanes(a: TrackCurve, b: TrackCurve): number {
+  return a.yStart - b.yStart || a.yEnd - b.yEnd
 }
 
 // Where a curve leaves and enters: a node, or a gap at an order slot
@@ -46,9 +46,12 @@ const MAX_SPREAD = 0.8
 // line stays legible where a wide tube shares its gap. Groups of more than five
 // keep at least sequenceTubeMap's 0.4 in all, which stops their curves
 // crossing at one x.
-function spreads(group: readonly TrackCurve[], gapWidth: number) {
-  const first = group[0]!
-  const span = Math.min(Math.abs(first.xEnd - first.xStart), gapWidth)
+function spreads(
+  group: readonly TrackCurve[],
+  groupSpan: number,
+  gapWidth: number,
+) {
+  const span = Math.min(groupSpan, gapWidth)
   if (span === 0) {
     return group.map(() => 0)
   }
@@ -83,7 +86,10 @@ export interface CurvePathOptions {
 // between the same pair of nodes, or gaps, form a group whose control points
 // fan out top to bottom, so a bundle of tracks changing lanes together stays
 // parallel rather than crossing at one x, and each curve's bottom edge is the
-// next one's top edge.
+// next one's top edge. A read can leave a node from its first base a little
+// past where the others leave, or arrive short of where they arrive at its last
+// base; the group turns between the innermost of those, and each curve runs
+// straight along its own lane to its own ends.
 export function curvePaths(
   curves: readonly TrackCurve[],
   type: TrackType | undefined,
@@ -95,29 +101,42 @@ export function curvePaths(
   )
 
   groupedCurves.forEach(curveGroup => {
-    curveGroup.sort(compareCurvesByXYStartValue)
-    const spread = spreads(curveGroup, gapWidth)
+    curveGroup.sort(compareLanes)
+    const first = curveGroup[0]!
+    const rightward = first.xEnd >= first.xStart
+    const gapStart = (rightward ? Math.max : Math.min)(
+      ...curveGroup.map(c => c.xStart),
+    )
+    const gapEnd = (rightward ? Math.min : Math.max)(
+      ...curveGroup.map(c => c.xEnd),
+    )
+    const spread = spreads(curveGroup, Math.abs(gapEnd - gapStart), gapWidth)
     // share of the gap at which a boundary between the group's tubes turns,
     // for a curve that rises; one that falls turns at its complement
     let adjustValue = 0.5 - spread.reduce((sum, s) => sum + s, 0) / 2
+    const along = (from: number, to: number) => (from === to ? '' : ` H ${to}`)
 
     curveGroup.forEach((curve, i) => {
       const at = (share: number) =>
-        curve.xStart +
-        (curve.xEnd - curve.xStart) *
-          (curve.yStart < curve.yEnd ? 1 - share : share)
+        gapStart +
+        (gapEnd - gapStart) * (curve.yStart < curve.yEnd ? 1 - share : share)
       const xAdjusted = at(adjustValue)
       adjustValue += spread[i]!
       // the bottom edge, on the way back, parallel to the next curve's top
       const xNextAdjusted = at(adjustValue)
-      let d = `M ${curve.xStart} ${curve.yStart}`
-      d += ` C ${xAdjusted} ${curve.yStart} ${xAdjusted} ${curve.yEnd} ${curve.xEnd} ${curve.yEnd}`
-      d += ` V ${curve.yEnd + curve.width}`
-      d += ` C ${xNextAdjusted} ${curve.yEnd + curve.width} ${xNextAdjusted} ${
-        curve.yStart + curve.width
-      } ${curve.xStart} ${curve.yStart + curve.width}`
-      d += ' Z'
-      curve.path = d
+      const bottomStart = curve.yStart + curve.width
+      const bottomEnd = curve.yEnd + curve.width
+      curve.path = [
+        `M ${curve.xStart} ${curve.yStart}`,
+        along(curve.xStart, gapStart),
+        ` C ${xAdjusted} ${curve.yStart} ${xAdjusted} ${curve.yEnd} ${gapEnd} ${curve.yEnd}`,
+        along(gapEnd, curve.xEnd),
+        ` V ${bottomEnd}`,
+        along(curve.xEnd, gapEnd),
+        ` C ${xNextAdjusted} ${bottomEnd} ${xNextAdjusted} ${bottomStart} ${gapStart} ${bottomStart}`,
+        along(gapStart, curve.xStart),
+        ' Z',
+      ].join('')
     })
   })
 

@@ -209,8 +209,10 @@ headless rendering) are in its
   leave the node, and arrives at its last base when that lies short of where
   they enter. A node's bases run 4 px past those points each side, so upstream
   drew such a read back over the base before it: under a linear width, where a
-  short node is 0 px wide, it covered the read ending there. Bands leave and
-  enter nodes where tubes do, with no stub drawn back into either node
+  short node is 0 px wide, it covered the read ending there. The curves of one
+  gap turn between the innermost of their ends and run straight to their own, so
+  they stay one lane apart. Bands leave and enter nodes where tubes do, with no
+  stub drawn back into either node
 
 ### Crashes and bad values
 

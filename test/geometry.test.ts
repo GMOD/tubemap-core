@@ -82,3 +82,74 @@ describe('nodeOutlinePath', () => {
     }
   })
 })
+
+describe('curvePaths', () => {
+  // Reads A → B across a 100 bp node C they skip, each at a base of A, so a
+  // read leaving from a base past where the others leave starts its curve late
+  const skipped: InputNode[] = ['A', 'C', 'B'].map(name => ({
+    name,
+    seq: 'ACGT'.repeat(25),
+  }))
+  const walks: InputTrack[] = [
+    { id: 0, name: 'ref', sequence: ['A', 'C', 'B'], sourceTrackID: 0 },
+    { id: 1, name: 'alt', sequence: ['A', 'B'], sourceTrackID: 0 },
+  ]
+  const contains = (poly: [number, number][], [x, y]: [number, number]) =>
+    poly.reduce((odd, [xi, yi], i) => {
+      const [xj, yj] = poly[(i + poly.length - 1) % poly.length]!
+      return yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi
+        ? !odd
+        : odd
+    }, false)
+  // The area, in half-pixel cells, that two read curves both cover
+  const sharedCells = (offsets: number[], covers: number[]) => {
+    const layout = layoutTubeMap(
+      skipped,
+      walks,
+      offsets.map((firstNodeOffset, i) => ({
+        id: 10 + i,
+        type: 'read',
+        sequence: ['A', 'B'],
+        sourceTrackID: 1,
+        firstNodeOffset,
+        finalNodeCoverLength: covers[i] ?? 50,
+      })),
+      { nodes: { encoding: { width: { value: 84 } } } },
+    )!
+    const curves = curvePaths(layout.shapes.curves, 'read').map(curve => ({
+      curve,
+      poly: flattenPath(curve.path!, 64),
+    }))
+    return curves.flatMap(({ curve, poly }, i) =>
+      curves.slice(i + 1).map(other => {
+        let shared = 0
+        for (let x = curve.xStart; x <= curve.xEnd; x += 0.5) {
+          for (
+            let y = Math.min(curve.yStart, curve.yEnd);
+            y <= Math.max(curve.yStart, curve.yEnd) + curve.width;
+            y += 0.5
+          ) {
+            if (contains(poly, [x, y]) && contains(other.poly, [x, y])) {
+              shared += 1
+            }
+          }
+        }
+        return shared
+      }),
+    )
+  }
+
+  it('keeps the curves of a gap clear of each other where reads leave from a base past the others', () => {
+    expect(sharedCells([0, 10, 20, 30, 97, 98], []).filter(n => n > 2)).toEqual(
+      [],
+    )
+  })
+
+  it('keeps them clear where reads arrive short of the others', () => {
+    expect(
+      sharedCells([0, 10, 20, 30, 40, 50], [50, 50, 50, 50, 1, 2]).filter(
+        n => n > 2,
+      ),
+    ).toEqual([])
+  })
+})

@@ -897,6 +897,19 @@ describe('layoutTubeMap', () => {
       expect(beside(read(12, ['2'], 5, 11))).toBe(2)
       expect(beside(read(12, ['2'], 6, 12))).toBe(2)
     })
+
+    it('draws a read that aligns no base where it stands', () => {
+      const layout = layoutTubeMap(chain, reference, [read(10, ['2'], 6, 6)])!
+      expect(layout.shapes.rectangles.filter(r => r.id === 10)).toHaveLength(1)
+    })
+
+    it('draws a read by its own bases whatever its id', () => {
+      const xs = (id: number) =>
+        layoutTubeMap(chain, reference, [read(id, ['2'], 2, 12)])!
+          .shapes.rectangles.filter(r => r.id === id)
+          .map(r => [r.xStart, r.xEnd])
+      expect(xs(1_000_000_010)).toEqual(xs(10))
+    })
   })
 
   it('turns a node the reference walks backwards around, reads and all', () => {

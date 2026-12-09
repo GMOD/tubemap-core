@@ -2835,7 +2835,7 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       seg.isForward ? orderEndX[seg.order]! : orderStartX[seg.order]!
     const beyond = (isForward: boolean, ...xs: number[]) =>
       isForward ? Math.max(...xs) : Math.min(...xs)
-    const band = isBandId(id)
+    const band = state.bandMeta.has(id)
     const last = path[path.length - 1]!
     const endX = band
       ? exitX({ ...last, isForward: !last.isForward })
@@ -2897,7 +2897,7 @@ function generateSVGShapesFromPath(state: LayoutState): void {
           state,
           track,
           prev.isForward ? 1 : -1,
-          xEnd,
+          { x: xEnd, edge: exitX(prev) },
           yStart,
           yEnd,
           seg.order,
@@ -2907,7 +2907,7 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       yStart = yEnd
     }
 
-    if (endX !== xStart) {
+    if (!band || endX !== xStart) {
       rectangle(xStart, endX, yStart, last.isForward)
     }
   })
@@ -3040,11 +3040,10 @@ function buildBands(
         : `, ${edge.crossings.toLocaleString('en-US')} crossings`
     const label = `${edge.count.toLocaleString('en-US')} ${unit}${edge.count === 1 ? '' : 's'}${shareText}${crossingsText}: Node ${edge.sName} → Node ${edge.dName}`
     state.bandMeta.set(id, { count: edge.count, label })
-    // Place each synthetic band so it touches *only* its endpoint nodes' edges:
-    //   • firstNodeOffset = src.sequenceLength → curve exits at src's right
-    //     pixel edge, no rectangle drawn inside src.
-    //   • finalNodeCoverLength = 0 → curve enters at dst's left pixel edge,
-    //     no rectangle drawn inside dst.
+    // A band draws from its source node's edge to its target's, whatever its
+    // offsets. They place it, as covering no base of either node:
+    //   • firstNodeOffset = src.sequenceLength, past src's last base
+    //   • finalNodeCoverLength = 0, before dst's first base
     // The crucial side effect is in placeReadSet's conflict check: at any
     // node B with an incoming edge (A→B) and an outgoing edge (B→C), the
     // incoming's finalNodeCoverLength=0 and the outgoing's firstNodeOffset=
@@ -3296,7 +3295,9 @@ function generateTurnaround(
   state: LayoutState,
   { width: trackWidth, id: trackID, name: trackName, type }: Track,
   dir: 1 | -1,
-  x: number,
+  // where the track turns, at most 4 px past the node's edge, which spaces
+  // the turns there
+  { x, edge }: { x: number; edge: number },
   yStart: number,
   yEnd: number,
   order: number,
@@ -3304,7 +3305,7 @@ function generateTurnaround(
   const extra = dir === 1 ? state.extraRight : state.extraLeft
   const offset = 10 * extra[order]!
   // The turn's apex, and the outward direction from it.
-  const apex = x + dir * (offset + 5)
+  const apex = edge + dir * (offset + 5)
   const radius = MIN_BEND_WIDTH
   const stem = Math.min(MIN_BEND_WIDTH, trackWidth)
   const yTop = Math.min(yStart, yEnd)
