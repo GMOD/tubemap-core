@@ -10,9 +10,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { curvePaths } from '../src/geometry.ts'
 import { layoutTopology, layoutTubeMap, placeFacets } from '../src/layout.ts'
+import { appearanceOf } from './appearance.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
-import type { InputNode, InputTrack } from '../src/types.ts'
+import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
 
 interface Dataset {
   nodes: InputNode[]
@@ -140,7 +141,11 @@ function goldens(data: Dataset, specs: Record<string, TubeMapSpec>) {
   )
 }
 
+const appearance: string[] = []
+
 function expectGolden(name: string, text: string | undefined) {
+  const { curves }: { curves?: TrackCurve[] } = JSON.parse(text ?? '{}')
+  appearance.push(...(curves ? appearanceOf(name, curves) : []))
   return expect(text).toMatchFileSnapshot(`layout-golden/${name}.json`)
 }
 
@@ -412,5 +417,16 @@ describe('placeFacets golden output', () => {
         ),
       )
     })
+  })
+})
+
+// Last, once every golden above has added its lines: how thin each golden's
+// tubes draw where they are thinnest, so a change to how they draw shows as
+// numbers rather than only as path strings
+describe('appearance of the goldens', () => {
+  it('pins how thin each draws its tubes', async () => {
+    await expect(`${appearance.join('\n')}\n`).toMatchFileSnapshot(
+      'layout-appearance.txt',
+    )
   })
 })

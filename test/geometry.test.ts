@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import { layoutTubeMap } from '../src/layout.ts'
+import { narrowestShare } from './appearance.ts'
 
-import type { InputNode, InputTrack } from '../src/types.ts'
+import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
 
 const nodes: InputNode[] = [
   { name: '1', seq: 'ACGT' },
@@ -152,4 +153,43 @@ describe('curvePaths', () => {
       ),
     ).toEqual([])
   })
+
+  // Tubes changing lanes across a 60 px gap, stacked edge to edge
+  const stacked = (count: number, rise: number, width: number) =>
+    curvePaths(
+      Array.from({ length: count }, (_, id): TrackCurve => ({
+        xStart: 0,
+        xEnd: 60,
+        yStart: id * width,
+        yEnd: id * width + rise,
+        width,
+        id,
+        type: 'read',
+        nodeStart: 1,
+        nodeEnd: 2,
+        orderStart: 0,
+        orderEnd: 1,
+      })),
+      'read',
+    )
+  const thinnest = (curves: TrackCurve[]) =>
+    Math.min(...curves.map(c => narrowestShare(c)))
+
+  it.each(
+    [7, 15, 40].flatMap(width => [30, 60, 120].map(rise => [width, rise])),
+  )(
+    'keeps a lone %i px tube seven eighths wide on its diagonal, %i px over its gap',
+    (width, rise) => {
+      expect(thinnest(stacked(1, rise, width))).toBeGreaterThanOrEqual(0.875)
+    },
+  )
+
+  it.each(
+    [2, 3, 4, 5, 6].flatMap(count => [30, 60].map(rise => [count, rise])),
+  )(
+    'keeps a group of %i tubes 0.85 wide on their diagonal, %i px over their gap',
+    (count, rise) => {
+      expect(thinnest(stacked(count, rise, 7))).toBeGreaterThanOrEqual(0.85)
+    },
+  )
 })

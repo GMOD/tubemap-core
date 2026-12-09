@@ -9,3 +9,4 @@ esm
 *.cpuprofile
 .claude/settings.local.json
 .claude/worktrees/
+golden-sheet.html

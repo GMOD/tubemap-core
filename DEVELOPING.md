@@ -27,7 +27,15 @@ pnpm test:pack
   from a viewer checkout
 - After an intended layout change,
   `pnpm test --run -u test/layout.golden.test.ts` rewrites the goldens in
-  `test/layout-golden`
+  `test/layout-golden`, and `test/layout-appearance.txt` with them: a line per
+  golden and curve type giving how thin its tubes draw where they are thinnest,
+  so a change to how tubes look reads as numbers in the diff
+- `node scripts/golden-sheet.ts [revision]` draws every golden that differs from
+  `revision` (default `HEAD`), old above new, into `golden-sheet.html`; look at
+  it, ordinary figures as well as the one a change was for, before landing a
+  change to how tubes draw
+- `test/geometry.test.ts` holds lone tubes and small groups to a floor of width
+  on their diagonals, which a change to how curves spread must keep
 
 `CHANGELOG.md` lists the changes in each version.
 
