@@ -87,6 +87,18 @@ describe('a spec the layout documents reads clean', () => {
     expect(tubeMapSpecOf(EVERY_PART_SPEC)).toBe(EVERY_PART_SPEC)
   })
 
+  it('reads a spec that carries $schema, and lays it out as the spec without it', () => {
+    const versioned: TubeMapSpec = {
+      $schema: 'https://example.org/graph-grammar/v1.json',
+      ...EVERY_PART_SPEC,
+    }
+    expect(problemsOf(versioned)).toEqual([])
+    expect(laidOut(versioned)).toEqual(laidOut(EVERY_PART_SPEC))
+    expect(problemsOf({ $schema: 1 })).toEqual([
+      '$schema takes a string, not 1',
+    ])
+  })
+
   it('reads an empty spec, and one whose parts are undefined', () => {
     expect(problemsOf({})).toEqual([])
     expect(
@@ -150,11 +162,11 @@ describe('a misspelt key or value is named at its path', () => {
   const misspelt: readonly (readonly [object, ...string[]])[] = [
     [
       { tranform: [{ type: 'merge' }] },
-      'tranform is no key here: a spec takes transform, nodes, tubes, reads, walks, facet',
+      'tranform is no key here: a spec takes $schema, transform, nodes, tubes, reads, walks, facet',
     ],
     [
       { facets: { field: 'sample' } },
-      'facets is no key here: a spec takes transform, nodes, tubes, reads, walks, facet',
+      'facets is no key here: a spec takes $schema, transform, nodes, tubes, reads, walks, facet',
     ],
     [{ transform: 'merge' }, 'transform takes a list, not "merge"'],
     [{ transform: ['merge'] }, 'transform[0] takes an object, not "merge"'],
@@ -441,7 +453,7 @@ describe("bandage-core's spellings of a tube map", () => {
     ],
     [
       { layout: { mode: 'tubemap' } },
-      'layout is no key here: a spec takes transform, nodes, tubes, reads, walks, facet',
+      'layout is no key here: a spec takes $schema, transform, nodes, tubes, reads, walks, facet',
     ],
     [
       { facet: { field: 'walk', columns: 2 } },

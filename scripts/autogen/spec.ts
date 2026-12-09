@@ -15,6 +15,7 @@ import {
   NODE_WIDTHS,
   READ_PREDICATE_RULE,
   READ_PREDICATES,
+  SPEC_KEYS,
   SPEC_PARTS,
   TUBE_WIDTHS,
   type VariantDoc,
@@ -66,6 +67,9 @@ function spec() {
     header("the spec's description tables"),
     'A spec stating every part:',
     json(EVERY_PART_SPEC),
+    '### Top level',
+    'The keys beside the parts.',
+    keyTable('', SPEC_KEYS),
     ...Object.entries(SPEC_PARTS).flatMap(([part, { description, keys }]) => [
       `### ${code(part)}`,
       description,

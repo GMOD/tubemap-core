@@ -312,6 +312,7 @@ const predicate = where(
 )
 
 const spec = shape({
+  $schema: text,
   transform: list(step),
   nodes: shape({
     encoding: shape({ width: nodeWidth } satisfies Keyed<

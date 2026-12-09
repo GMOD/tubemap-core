@@ -78,6 +78,14 @@ A spec stating every part:
 }
 ```
 
+### Top level
+
+The keys beside the parts.
+
+| Key | Takes | Default | What it does |
+| --- | --- | --- | --- |
+| `$schema` | text | none | The grammar's version, which bandage-core's graph grammar defines; carried for a host or a file to state, and not read by the layout |
+
 ### `transform`
 
 The steps run over the graph before layout, in order; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.

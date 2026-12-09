@@ -124,6 +124,8 @@ export interface LiftedWalk {
 // (topologySpec); placement reads `reads.filter` and `facet`. Haplotypes draw
 // first and the reads stack under them.
 export interface TubeMapSpec {
+  // the grammar's version, carried for a host and unread here
+  $schema?: string | undefined
   // run in order; unset is none
   transform?: readonly TubeMapStep[] | undefined
   nodes?:

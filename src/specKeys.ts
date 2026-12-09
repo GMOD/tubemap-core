@@ -47,6 +47,20 @@ const words = (values: readonly unknown[]) =>
 
 const STAT_WORDS = words(STATS)
 
+type Parts = Omit<TubeMapSpec, '$schema'>
+
+export const SPEC_KEYS: Record<
+  Exclude<keyof TubeMapSpec, keyof Parts>,
+  KeyDoc
+> = {
+  $schema: {
+    takes: 'text',
+    default: 'none',
+    description:
+      "The grammar's version, which bandage-core's graph grammar defines; carried for a host or a file to state, and not read by the layout",
+  },
+}
+
 export const SPEC_PARTS: {
   transform: PartDoc<'type'>
   nodes: PartDoc<`encoding.${keyof NonNullable<Part<'nodes'>['encoding']>}`>
@@ -358,7 +372,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
 
 // A spec stating every part, the page's example
 export const EVERY_PART_SPEC: Required<{
-  [K in keyof TubeMapSpec]: NonNullable<TubeMapSpec[K]>
+  [K in keyof Parts]: NonNullable<Parts[K]>
 }> = {
   transform: [{ type: 'merge' }, { type: 'unstrand' }],
   nodes: { encoding: { width: { scale: { type: 'log' } } } },
