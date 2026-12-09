@@ -79,17 +79,17 @@ export type NodeWidth =
   | { field?: 'length'; scale: LinearScale | LinearEnds }
   | { value: number }
 
-// A haplotype tube's width. By a value, every tube that wide, frequencies
-// unread. By `frequency` under a log scale, sequenceTubeMap's (ln f + 1) × 4
-// px, and `invalid` px (15) for a tube with no frequency. Where each tube has
-// a frequency and none is above 1 they are vg's placeholders, not counts, and
-// every tube draws `invalid`, as sequenceTubeMap draws them. Under a linear
-// scale, `domain[1]` haplotypes to `range[1]` px (unset, 15 px a haplotype), so
-// widths compare as counts.
+// A haplotype tube's width. By a value, every tube that wide, counts unread.
+// By `count`, the haplotypes a track stands for, under a log scale,
+// sequenceTubeMap's (ln n + 1) × 4 px, and `invalid` px (15) for a tube with
+// no count. Where each tube has a count and none is above 1 they are vg's
+// placeholders, which count nothing, and every tube draws `invalid`, as
+// sequenceTubeMap draws them. Under a linear scale, `domain[1]` haplotypes to
+// `range[1]` px (unset, 15 px a haplotype), so widths compare as counts.
 export type TubeWidth =
   | { value: number }
-  | { field: 'frequency'; scale?: { type?: 'log'; invalid?: number } }
-  | { field: 'frequency'; scale: LinearScale }
+  | { field: 'count'; scale?: { type?: 'log'; invalid?: number } }
+  | { field: 'count'; scale: LinearScale }
 
 // A read kept by every predicate draws
 export interface ReadPredicate {
@@ -180,7 +180,7 @@ export interface BandMeta {
 }
 
 // What a part drew as bands, how many reads or haplotypes it banded (counting
-// a deduplicated walk `freq` times), and whether any band runs reverse-strand
+// a deduplicated walk `count` times), and whether any band runs reverse-strand
 export interface Banding {
   unit: BandUnit
   total: number
@@ -372,7 +372,7 @@ function configFrom(spec: TopologySpec, host: TopologyHost): LayoutConfig {
       host.charWidth ?? DEFAULT_CHAR_WIDTH,
     ),
     tubeWidth: tubeSizing(
-      spec.tubes?.encoding?.strokeWidth ?? { field: 'frequency' },
+      spec.tubes?.encoding?.strokeWidth ?? { field: 'count' },
     ),
   }
 }
@@ -466,6 +466,15 @@ export function layoutTubeMap(
   return topology && placeTubeMap(topology, spec, host)
 }
 
+function refuseFreq(tracks: readonly InputTrack[]) {
+  const unmigrated = tracks.find(track => 'freq' in track)
+  if (unmigrated !== undefined) {
+    throw new Error(
+      `Track ${unmigrated.name ?? unmigrated.id} states freq, which is count since 6.0: the haplotypes a track stands for`,
+    )
+  }
+}
+
 type BusiestEdges = Partial<Record<Part, number | undefined>>
 
 interface Placement {
@@ -492,6 +501,7 @@ export function layoutTopology(
 ): TubeMapTopology | undefined {
   tubeMapSpecOf(spec)
   tubeMapHostOf(host)
+  refuseFreq([...inputTracks, ...inputReads])
   const topology = arrangeTopology(
     inputNodes,
     inputTracks,
@@ -2657,8 +2667,8 @@ function compareNodesByOrder(
 const NARROW_WIDTH = 4
 
 function logTubeWidth(track: TopologyTrack, invalid: number) {
-  return track.freq !== undefined
-    ? Math.round((Math.log(Math.max(track.freq, 1)) + 1) * NARROW_WIDTH)
+  return track.count !== undefined
+    ? Math.round((Math.log(Math.max(track.count, 1)) + 1) * NARROW_WIDTH)
     : track.type === 'read'
       ? NARROW_WIDTH
       : invalid
@@ -2675,16 +2685,18 @@ function calculateTrackWidth(
       track => logTubeWidth(track, sizing.invalid) === NARROW_WIDTH,
     )
     for (const track of state.tracks) {
-      // the bands draw a banded reference's frequency
+      // the bands draw a banded reference's count
       track.width =
-        track === bandedReference || (placeholders && track.freq !== undefined)
+        track === bandedReference || (placeholders && track.count !== undefined)
           ? sizing.invalid
           : logTubeWidth(track, sizing.invalid)
     }
   } else {
     for (const track of state.tracks) {
       const haplotypes =
-        track === bandedReference ? 1 : Math.max(1, Math.round(track.freq ?? 1))
+        track === bandedReference
+          ? 1
+          : Math.max(1, Math.round(track.count ?? 1))
       track.width =
         track.type === 'read'
           ? NARROW_WIDTH
@@ -2899,8 +2911,8 @@ function buildBands(
   // whichever orientation is seen first determines the visual band direction.
   const unstrand = state.config.unstrand
   for (const [sourceIndex, item] of source.entries()) {
-    // a deduplicated walk stands for `freq` identical haplotypes
-    const weight = Math.max(item.freq ?? 1, 1)
+    // a deduplicated walk stands for `count` identical haplotypes
+    const weight = Math.max(item.count ?? 1, 1)
     total += weight
     const seq = item.indexSequence
     if (seq.length < 2) {
@@ -3045,13 +3057,13 @@ function bandHaplotypes(
   // A deduplicated reference walk also stands for the haplotypes identical to
   // it through the window; where every haplotype is placed, those belong in
   // the bands, not the reference lane.
-  const refDuplicates = duplicates ? (ref.freq ?? 1) - 1 : 0
+  const refDuplicates = duplicates ? (ref.count ?? 1) - 1 : 0
   const refVisits = firstVisits(state, ref)
   const altHaplotypes = state.tracks
     .filter(track => track !== ref)
     .map(walk => orientedLike(refVisits, walk))
   if (refDuplicates > 0) {
-    altHaplotypes.push({ ...ref, freq: refDuplicates })
+    altHaplotypes.push({ ...ref, count: refDuplicates })
   }
   if (altHaplotypes.length === 0) {
     return undefined

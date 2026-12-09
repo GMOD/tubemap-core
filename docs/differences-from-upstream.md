@@ -24,11 +24,11 @@ headless rendering) are in its
   ordinary read placement (viewer `8ac3c01`)
 - `ignoreStrand` merges +A→+B with −B→−A into one band (viewer `8ac3c01`)
 - The layout bands haplotypes too, leaving the reference in its lane (`e62f4dc`)
-- Banding counts each deduplicated walk `freq` times, so 240 walks standing for
+- Banding counts each deduplicated walk `count` times, so 240 walks standing for
   464 haplotypes label as 464 (`b02c141`)
-- The reference of banded haplotypes draws as one haplotype whatever its `freq`:
-  as wide as a tube with no frequency under a log width, the bands drawing its
-  frequency, and one haplotype's width under a linear one. The haplotypes that
+- The reference of banded haplotypes draws as one haplotype whatever its
+  `count`: as wide as a tube with no count under a log width, the bands drawing
+  its count, and one haplotype's width under a linear one. The haplotypes that
   share its walk draw as bands along it where every haplotype is placed. They
   used to widen the reference lane as well, and to band in every sample panel
   and reads panel, as 80% of a sample they were no part of
@@ -60,9 +60,9 @@ headless rendering) are in its
   start its haplotype bands again from the first id
 - A panel's `readCount` is the reads placed in it, faceted or not; unfaceted, it
   was the count of bands wherever a part drew bands
-- A panel draws each tube as wide as the unfaceted view does: whether the
-  frequencies are vg's placeholders is judged over every haplotype of the
-  topology, not over the panel's
+- A panel draws each tube as wide as the unfaceted view does: whether the counts
+  are vg's placeholders is judged over every haplotype of the topology, not over
+  the panel's
 - A panel or a read filter draws each band as wide as the whole view does: a
   band's width is scaled to the busiest edge among the topology's every track
   and read, not to the busiest edge of the subset placed, which drew 4 reads in
@@ -77,9 +77,14 @@ headless rendering) are in its
   filters are `reads.filter`. Unlike upstream, nothing merges unless the spec
   says `merge`, and nodes are drawn at a log width unless it states `identity`,
   a base per character
-- `tubes.encoding.strokeWidth` sets the tube width (`c78fcb8`), and by
-  `frequency` under a linear scale makes a walk standing for n haplotypes n
-  tubes wide (`518f125`)
+- `tubes.encoding.strokeWidth` sets the tube width (`c78fcb8`), and by `count`
+  under a linear scale makes a walk standing for n haplotypes n tubes wide
+  (`518f125`)
+- The haplotypes a track stands for are its `count`, and a tube width reads them
+  by `field: 'count'`, as bandage-core's grammar spells both, a field being the
+  column of that name. They were `freq` and `frequency` through 5.x. A tube
+  width by `frequency` is refused, and a track or read that still states `freq`
+  throws naming the track, so neither draws at a default width
 - A linear `nodes.encoding.width` scale sets the bases to a px, where upstream's
   `small` width fixes 100 bases a character (`b84047c`). With neither end
   stated, `{ scale: { type: 'linear' } }` as bandage-core spells it, it is 100
@@ -184,7 +189,7 @@ headless rendering) are in its
 ### Crashes and bad values
 
 - `small` gave nodes under 94 bp a width of −8, `compressed` gave an empty node
-  −Infinity, and a `freq` of 0 gave a tube −Infinity; widths now stop at 0
+  −Infinity, and a `count` of 0 gave a tube −Infinity; widths now stop at 0
   (`f770b10`)
 - An input track typed `read` no longer splices the wrong read and crashes lane
   assignment (`0e0eed4`)

@@ -88,7 +88,7 @@ async function hosted(walks: string, region: string) {
 function commonestAlternate(data: TubeMapData) {
   const [reference, ...alternates] = data.tracks
   const commonest = alternates.reduce((best, walk) =>
-    (walk.freq ?? 1) > (best.freq ?? 1) ? walk : best,
+    (walk.count ?? 1) > (best.count ?? 1) ? walk : best,
   )
   const tracks = [reference!, commonest]
   const visited = new Set(

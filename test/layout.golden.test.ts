@@ -328,7 +328,7 @@ describe('placeFacets golden output', () => {
 
     it('stands for 464 haplotypes, under half of them on the reference walk', () => {
       const count = (tracks: InputTrack[]) =>
-        tracks.reduce((sum, t) => sum + (t.freq ?? 1), 0)
+        tracks.reduce((sum, t) => sum + (t.count ?? 1), 0)
       expect(count(sv.tracks)).toBe(464)
       expect(count(sv.tracks.slice(0, 1))).toBeLessThan(232)
     })

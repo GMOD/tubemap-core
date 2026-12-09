@@ -73,7 +73,7 @@ export const SPEC_PARTS: {
   },
   tubes: {
     description:
-      'The haplotypes. Banded haplotypes leave the reference its own lane, as wide as one haplotype: `invalid` px under a log width, where the bands draw its frequency.',
+      'The haplotypes. Banded haplotypes leave the reference its own lane, as wide as one haplotype: `invalid` px under a log width, where the bands draw its count.',
     keys: {
       stat: {
         takes: STAT_WORDS,
@@ -83,7 +83,7 @@ export const SPEC_PARTS: {
       },
       'encoding.strokeWidth': {
         takes: 'a tube width, below',
-        default: '`{ "field": "frequency" }`',
+        default: '`{ "field": "count" }`',
         description: "A haplotype tube's width",
       },
     },
@@ -163,21 +163,21 @@ export const NODE_WIDTHS: readonly VariantDoc<NodeWidth>[] = [
 
 export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
   {
-    spec: { field: 'frequency' },
-    description: `The default, a log scale: sequenceTubeMap's (ln f + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no frequency, and for every tube when each has a frequency and none is above 1, vg's placeholders`,
+    spec: { field: 'count' },
+    description: `The default, a log scale: sequenceTubeMap's (ln n + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders`,
   },
   {
-    spec: { field: 'frequency', scale: { type: 'log', invalid: 10 } },
-    description: 'The log scale, with 10 px for a tube with no frequency',
+    spec: { field: 'count', scale: { type: 'log', invalid: 10 } },
+    description: 'The log scale, with 10 px for a tube with no count',
   },
   {
     spec: {
-      field: 'frequency',
+      field: 'count',
       scale: { type: 'linear', domain: [0, 1], range: [0, TUBE_WIDTH] },
     },
     description: `Linear: \`domain[1]\` haplotypes to \`range[1]\` px, unset ${TUBE_WIDTH} px a haplotype, so widths compare as counts`,
   },
-  { spec: { value: 6 }, description: 'Every tube 6 px, frequencies unread' },
+  { spec: { value: 6 }, description: 'Every tube 6 px, counts unread' },
 ]
 
 export const HOST_KEYS: Record<
@@ -241,11 +241,11 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
     description:
       'Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states',
   },
-  freq: {
+  count: {
     takes: 'a number',
     default: 'none',
     description:
-      'How many haplotypes share the walk, which a frequency tube width and a band count',
+      'How many haplotypes share the walk, which a tube width by `count` and a band read',
   },
   hidden: {
     takes: '`true`, `false`',
@@ -331,7 +331,7 @@ export const EVERY_PART_SPEC: Required<{
   tubes: {
     stat: 'band',
     encoding: {
-      strokeWidth: { field: 'frequency', scale: { type: 'linear' } },
+      strokeWidth: { field: 'count', scale: { type: 'linear' } },
     },
   },
   reads: {

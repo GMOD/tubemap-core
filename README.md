@@ -58,7 +58,7 @@ const layout = layoutTubeMap(
 - `tables` lists the reference's walk first, and track 0 is the reference
 - A walk's steps are its track's `sequence`, with `-name` for a reversed step
 - [pantubemap](https://github.com/GMOD/pantubemap) reads walk files this way,
-  and merges walks that take the same steps into one track with a `freq`
+  and merges walks that take the same steps into one track with a `count`
 
 ## Nodes and tracks by hand
 

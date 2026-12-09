@@ -36,7 +36,7 @@ const tracks: InputTrack[] = [
     name: 'b#1#chr',
     sequence: ['1', '3', '4'],
     sourceTrackID: 0,
-    freq: 3,
+    count: 3,
   },
 ]
 const reads: InputTrack[] = [
@@ -212,15 +212,15 @@ describe('a misspelt key or value is named at its path', () => {
     ],
     [tubeWidth({}), 'tubes.encoding.strokeWidth.field is required'],
     [
-      tubeWidth({ field: 'frequency', scale: { type: 'sqrt' } }),
+      tubeWidth({ field: 'count', scale: { type: 'sqrt' } }),
       'tubes.encoding.strokeWidth.scale.type takes one of "log", "linear", not "sqrt"',
     ],
     [
-      tubeWidth({ field: 'frequency', scale: { domain: [0, 1] } }),
+      tubeWidth({ field: 'count', scale: { domain: [0, 1] } }),
       'tubes.encoding.strokeWidth.scale.domain is no key here: a log scale takes type, invalid',
     ],
     [
-      tubeWidth({ field: 'frequency', scale: { type: 'linear', invalid: 9 } }),
+      tubeWidth({ field: 'count', scale: { type: 'linear', invalid: 9 } }),
       'tubes.encoding.strokeWidth.scale.invalid is no key here: a linear scale takes type, domain, range',
     ],
   ]
@@ -277,23 +277,23 @@ describe('a number that is no size is refused', () => {
       'tubes.encoding.strokeWidth.value takes a number of 0 or more, not Infinity',
     ],
     [
-      tubeWidth({ field: 'frequency', scale: { invalid: '10' } }),
+      tubeWidth({ field: 'count', scale: { invalid: '10' } }),
       'tubes.encoding.strokeWidth.scale.invalid takes a number of 0 or more, not "10"',
     ],
     [
-      tubeWidth({ field: 'frequency', scale: { type: 'linear', range: [6] } }),
+      tubeWidth({ field: 'count', scale: { type: 'linear', range: [6] } }),
       'tubes.encoding.strokeWidth.scale.range takes 0 then a number of 0 or more, not [6]',
     ],
     [
       tubeWidth({
-        field: 'frequency',
+        field: 'count',
         scale: { type: 'linear', range: [2, 6] },
       }),
       'tubes.encoding.strokeWidth.scale.range takes 0 then a number of 0 or more, not [2,6]',
     ],
     [
       tubeWidth({
-        field: 'frequency',
+        field: 'count',
         scale: { type: 'linear', domain: [0, 0] },
       }),
       'tubes.encoding.strokeWidth.scale.domain takes 0 then a number above 0, not [0,0]',
@@ -320,8 +320,8 @@ describe('a number that is no size is refused', () => {
 
   it.each([
     tubesAs({ value: 0 }),
-    tubesAs({ field: 'frequency', scale: { invalid: 0 } }),
-    tubesAs({ field: 'frequency', scale: { type: 'linear', range: [0, 0] } }),
+    tubesAs({ field: 'count', scale: { invalid: 0 } }),
+    tubesAs({ field: 'count', scale: { type: 'linear', range: [0, 0] } }),
     nodesAs({ value: 0 }),
   ])('lays out the zero size %j', spec => {
     expect(problemsOf(spec)).toEqual([])
@@ -335,16 +335,12 @@ describe("bandage-core's spellings of a tube map", () => {
   it.each([
     [
       { tubes: { stat: 'route' } },
-      'tubes.stat takes one of "identity", "band", not "route": a host bundles walks by route before the layout, each bundle a track with its freq',
+      'tubes.stat takes one of "identity", "band", not "route": a host bundles walks by route before the layout, each bundle a track with its count',
     ],
     [
       { transform: [{ type: 'fold', threshold: 500 }, { type: 'merge' }] },
       'transform[0].type takes one of "merge", "unstrand", not "fold": a fold is graph-fold\'s, which a host runs on the graph before the layout',
       'transform[0].threshold is no key here: transform[0] takes type',
-    ],
-    [
-      tubeWidth({ field: 'count' }),
-      'tubes.encoding.strokeWidth.field takes one of "frequency", not "count": the walks a tube stands for are its track\'s freq, which the field frequency reads',
     ],
     [
       tubeWidth({ scale: { type: 'linear', range: [6] } }),
@@ -376,6 +372,37 @@ describe("bandage-core's spellings of a tube map", () => {
     ],
   ])('refuses %j', (spec, ...problems) => {
     expect(problemsOf(spec)).toEqual(problems)
+  })
+})
+
+describe("5.x's words for the haplotypes a track stands for", () => {
+  it('refuses a tube width by frequency, naming count', () => {
+    expect(problemsOf(tubeWidth({ field: 'frequency' }))).toEqual([
+      'tubes.encoding.strokeWidth.field takes one of "count", not "frequency": the field is count since 6.0, as the track field it reads is, which was freq',
+    ])
+  })
+
+  it('throws naming the track or read that still states freq', () => {
+    const counted: object = { freq: 3 }
+    const unmigrated = (track: InputTrack): InputTrack => ({
+      ...track,
+      ...counted,
+    })
+    expect(() =>
+      layoutTubeMap(nodes, [tracks[0]!, unmigrated(tracks[1]!)], reads),
+    ).toThrow(
+      'Track a#1#chr states freq, which is count since 6.0: the haplotypes a track stands for',
+    )
+    expect(() =>
+      layoutTopology(nodes, tracks, [unmigrated(reads[0]!)]),
+    ).toThrow(/^Track r1 states freq, which is count since 6\.0/)
+    expect(() =>
+      layoutTubeMap(
+        nodes,
+        [tracks[0]!, unmigrated({ id: 7, sequence: ['1'], sourceTrackID: 0 })],
+        reads,
+      ),
+    ).toThrow(/^Track 7 states freq/)
   })
 })
 

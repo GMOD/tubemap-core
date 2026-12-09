@@ -210,9 +210,9 @@ const tubeWidth = where(
   byValue,
   shape(
     {
-      field: oneOf(['frequency'], {
-        count:
-          "the walks a tube stands for are its track's freq, which the field frequency reads",
+      field: oneOf(['count'], {
+        frequency:
+          'the field is count since 6.0, as the track field it reads is, which was freq',
       }),
       scale: tubeScale,
     } satisfies Keyed<Exclude<TubeWidth, ByValue>>,
@@ -247,7 +247,7 @@ const spec = shape({
   tubes: shape({
     stat: oneOf(STATS, {
       route:
-        'a host bundles walks by route before the layout, each bundle a track with its freq',
+        'a host bundles walks by route before the layout, each bundle a track with its count',
     }),
     encoding: shape({ strokeWidth: tubeWidth } satisfies Keyed<
       Part<'tubes'>['encoding']

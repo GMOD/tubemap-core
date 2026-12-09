@@ -69,7 +69,7 @@ export interface InputTrack {
   name?: string
   sequence: string[]
   type?: TrackType
-  freq?: number
+  count?: number
   hidden?: boolean
   sourceTrackID: number
   indexOfFirstBase?: number

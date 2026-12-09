@@ -264,13 +264,13 @@ describe('layoutTubeMap', () => {
     ).toEqual(typed)
   })
 
-  it('draws every tube 15 px where each has a frequency and none is above 1, and a counted tube 4 px beside one with none', () => {
-    const widths = (freqs: (number | undefined)[]) =>
+  it('draws every tube 15 px where each has a count and none is above 1, and a counted tube 4 px beside one with none', () => {
+    const widths = (counts: (number | undefined)[]) =>
       layoutTubeMap(
         nodes,
         tracks.map((track, i) => ({
           ...track,
-          ...(freqs[i] !== undefined && { freq: freqs[i] }),
+          ...(counts[i] !== undefined && { count: counts[i] }),
         })),
       )!
         .tracks.toSorted((a, b) => a.id - b.id)
@@ -617,8 +617,8 @@ describe('layoutTubeMap', () => {
     const rare = layoutTubeMap(
       nodes,
       [
-        { ...tracks[0]!, freq: 0 },
-        { ...tracks[1]!, freq: 0.2 },
+        { ...tracks[0]!, count: 0 },
+        { ...tracks[1]!, count: 0.2 },
       ],
       [],
       { transform: MERGE },
@@ -629,12 +629,12 @@ describe('layoutTubeMap', () => {
 
   // a walk standing for n identical haplotypes is n tubes wide, so two
   // bundles' widths compare as their counts
-  it('widens a tube by its freq linearly when asked', () => {
+  it('widens a tube by its count linearly when asked', () => {
     const bundled = layoutTubeMap(
       nodes,
       [
-        { ...tracks[0]!, freq: 1 },
-        { ...tracks[1]!, freq: 6 },
+        { ...tracks[0]!, count: 1 },
+        { ...tracks[1]!, count: 6 },
       ],
       [],
       {
@@ -642,7 +642,7 @@ describe('layoutTubeMap', () => {
         tubes: {
           encoding: {
             strokeWidth: {
-              field: 'frequency',
+              field: 'count',
               scale: { type: 'linear', domain: [0, 1], range: [0, 4] },
             },
           },
@@ -971,9 +971,9 @@ describe('layoutTubeMap', () => {
 
   it('draws a rare haplotype as narrow in its sample’s panel as beside a common one', () => {
     const counted: InputTrack[] = [
-      { name: 'GRCh38#0#chr1', freq: 1, sequence: ['1', '2', '4'] },
-      { name: 'HG002#1#chr1', freq: 1, sequence: ['1', '3', '4'] },
-      { name: 'HG003#1#chr1', freq: 20, sequence: ['1', '4'] },
+      { name: 'GRCh38#0#chr1', count: 1, sequence: ['1', '2', '4'] },
+      { name: 'HG002#1#chr1', count: 1, sequence: ['1', '3', '4'] },
+      { name: 'HG003#1#chr1', count: 20, sequence: ['1', '4'] },
     ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
     const topology = layoutTopology(nodes, counted)!
     const widths = (layout: TubeMapLayout) =>
@@ -1367,7 +1367,7 @@ describe('layoutTubeMap', () => {
 
     it('never rounds a share to 0% or 100% that is neither', () => {
       const { labels } = bandLabels([
-        { id: 1, sequence: ['1', '2', '4'], sourceTrackID: 0, freq: 199 },
+        { id: 1, sequence: ['1', '2', '4'], sourceTrackID: 0, count: 199 },
         { id: 2, sequence: ['1', '3', '4'], sourceTrackID: 0 },
       ])
       expect(labels).toEqual([
@@ -1976,8 +1976,8 @@ describe('layoutTubeMap', () => {
     it('draws a band as wide in a panel or under a read filter as in the whole view', () => {
       const counted: InputTrack[] = [
         { name: 'GRCh38#0#chr1', sequence: ['1', '2', '4'] },
-        { name: 'HG1#1#chr1', freq: 2, sequence: ['1', '3', '4'] },
-        { name: 'HG2#1#chr1', freq: 40, sequence: ['1', '2', '4'] },
+        { name: 'HG1#1#chr1', count: 2, sequence: ['1', '3', '4'] },
+        { name: 'HG2#1#chr1', count: 40, sequence: ['1', '2', '4'] },
       ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
       const grouped: InputTrack[] = [
         { sequence: ['1', '3'], read_group: 'few', mapping_quality: 60 },
@@ -2032,7 +2032,7 @@ describe('layoutTubeMap', () => {
 
     describe('a reference walk that stands for five haplotypes', () => {
       const deduplicated: InputTrack[] = [
-        { name: 'ref', freq: 5, sequence: ['1', '2', '4'] },
+        { name: 'ref', count: 5, sequence: ['1', '2', '4'] },
         { name: 'HG1#1#chr1', sequence: ['1', '3', '4'] },
         { name: 'HG2#1#chr1', sequence: ['1', '3', '4'] },
       ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
@@ -2040,7 +2040,7 @@ describe('layoutTubeMap', () => {
         tubes: {
           stat: 'band',
           encoding: {
-            strokeWidth: { field: 'frequency', scale: { type: 'linear' } },
+            strokeWidth: { field: 'count', scale: { type: 'linear' } },
           },
         },
       })!
@@ -2065,7 +2065,7 @@ describe('layoutTubeMap', () => {
           underLog({
             stat: 'band',
             encoding: {
-              strokeWidth: { field: 'frequency', scale: { invalid: 9 } },
+              strokeWidth: { field: 'count', scale: { invalid: 9 } },
             },
           }),
         ).toBe(9)
