@@ -59,7 +59,6 @@ export interface Segment {
   isForward: boolean
   node: number | null
   y?: number
-  betweenCycleReverseTraversal?: boolean
 }
 
 // Loose input shape: just the basics produced by vgExtractTracks /

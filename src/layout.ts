@@ -1296,65 +1296,71 @@ function placeReads(state: LayoutState): void {
     }
   })
 
-  // place read segments which are without node
+  // the lanes below each column, for segments that pass it without a node
   const bottomY = calculateBottomY(state)
-  const elementsWithoutNode: ElementWithoutNode[] = []
-  state.reads.forEach((read, idx) => {
-    // The nearest node visit before and after each segment. A read starts and
-    // ends on a node, so only its first and last segments lack one.
-    const prevSegment: (Segment | undefined)[] = []
-    const nextSegment: (Segment | undefined)[] = []
-    let visit: Segment | undefined
-    read.path.forEach((seg, i) => {
-      prevSegment[i] = visit
-      if (seg.node !== null) {
-        visit = seg
-      }
-    })
-    visit = undefined
-    for (let i = read.path.length - 1; i >= 0; i -= 1) {
-      nextSegment[i] = visit
-      if (read.path[i]!.node !== null) {
-        visit = read.path[i]
-      }
-    }
-
-    read.path.forEach((element, pathIdx) => {
-      if (element.y === undefined) {
-        const previousVisitToNode = prevSegment[pathIdx]
-        const nextVisitToNode = nextSegment[pathIdx]
-
-        // Specifically referring to segments between a cycle that's traversing from right to left
-        const betweenCycleReverseTraversal = Boolean(
-          // A segment can be between a cycle if it there are nodes on both sides
-          nextVisitToNode &&
-          previousVisitToNode &&
-          // A segment is between a cycle if the next node it visits is behind the previous node it visited
-          (previousVisitToNode.order > nextVisitToNode.order ||
-            // A segment can also be between a cycle if it's visiting the same node it just visited in the same direction
-            (nextVisitToNode.order === previousVisitToNode.order &&
-              nextVisitToNode.isForward === previousVisitToNode.isForward)),
-        )
-
-        element.betweenCycleReverseTraversal = betweenCycleReverseTraversal
-
-        elementsWithoutNode.push({
-          readIndex: idx,
-          pathIndex: pathIdx,
-          previousY: previousVisitToNode?.y,
-          previousNode: previousVisitToNode?.node,
-        })
-      }
-    })
-  })
-
-  elementsWithoutNode.sort((a, b) => compareNoNodeReads(state, a, b))
-  elementsWithoutNode.forEach(element => {
-    const read = state.reads[element.readIndex]!
-    const segment = read.path[element.pathIndex]!
+  const lanes = state.reads.flatMap(read =>
+    read.path.flatMap((segment, pathIndex) =>
+      segment.node === null
+        ? [
+            {
+              read,
+              segment,
+              rank: [
+                segment.order,
+                read.sourceTrackID,
+                ...laneRank(read, pathIndex),
+              ],
+            },
+          ]
+        : [],
+    ),
+  )
+  lanes.sort((a, b) => compareRanks(a.rank, b.rank))
+  for (const { read, segment } of lanes) {
     segment.y = bottomY[segment.order]!
     bottomY[segment.order]! += read.width
-  })
+  }
+}
+
+function compareRanks(a: readonly number[], b: readonly number[]) {
+  const differ = a.findIndex((value, i) => value !== b[i])
+  return differ === -1 || differ >= b.length
+    ? a.length - b.length
+    : a[differ]! - b[differ]!
+}
+
+// A run of lanes ranks by the node at its left end, which the left-to-right
+// sweep has placed: nearest column first, runs turning beside it nested
+function laneRank(read: Track, laneIndex: number) {
+  const step = read.path[laneIndex]!.isForward ? -1 : 1
+  let end = laneIndex
+  while (read.path[end]!.node === null) {
+    end += step
+  }
+  const { order, y } = read.path[end]!
+  const turns = read.path[end - step]!.order === order
+  return [-order, turns ? 1 : 0, turns ? -y! : y!]
+}
+
+// A row on a node ranks by the node or lane it meets in the column to its left
+function leftRank(read: Track, pathIndex: number) {
+  const segment = read.path[pathIndex]!
+  const leftIndex = segment.isForward ? pathIndex - 1 : pathIndex + 1
+  const left = read.path[leftIndex]
+  return left === undefined || left.order !== segment.order - 1
+    ? undefined
+    : left.node === null
+      ? [1, ...laneRank(read, leftIndex)]
+      : [0, left.y!]
+}
+
+function compareLeftRanks(
+  a: readonly number[] | undefined,
+  b: readonly number[] | undefined,
+) {
+  return a === undefined || b === undefined
+    ? (a === undefined ? 1 : 0) - (b === undefined ? 1 : 0)
+    : compareRanks(a, b)
 }
 
 // Place a particular collection of reads, identified by a list of read
@@ -1368,18 +1374,27 @@ function placeReadSet(
   node: LayoutNode,
   topMargin: number,
 ): void {
-  // Get arrays of the read entry/exit/internal-ness records we want to work on
-  let incomingReads = node.incomingReads.filter(([readID]) =>
-    toPlace.has(readID),
+  const ranked = (entries: readonly [number, number][]) =>
+    entries
+      .filter(([readID]) => toPlace.has(readID))
+      .map(entry => ({
+        entry,
+        left: leftRank(state.reads[entry[0]]!, entry[1]),
+      }))
+  // a read starting here that runs off the node's left edge shares no row
+  const starting = groupBy(ranked(node.outgoingReads), ({ left }) =>
+    left === undefined ? 'right' : 'left',
   )
-  const outgoingReads = node.outgoingReads.filter(([readID]) =>
-    toPlace.has(readID),
-  )
+  const stacked = [
+    ...ranked(node.incomingReads),
+    ...(starting.get('left') ?? []),
+  ]
+  const outgoingReads = (starting.get('right') ?? []).map(({ entry }) => entry)
   const internalReads = node.internalReads.filter(readID => toPlace.has(readID))
 
   // Only actually use the top margin if we have any reads on the node.
   if (
-    incomingReads.length === 0 &&
+    stacked.length === 0 &&
     outgoingReads.length === 0 &&
     internalReads.length === 0
   ) {
@@ -1390,10 +1405,11 @@ function placeReadSet(
   // lanes beside them
   const startY = node.y + node.contentHeight + topMargin * 2
 
-  // Sort incoming reads by how far back along each path its last placed
-  // segment is (decisionStep: the smallest k >= 1 where path[pathIdx - k].y
-  // is set, or pathIdx + 1 when none is) and then by that segment's y
-  const incomingKeys = incomingReads.map(entry => {
+  // Sort incoming reads by what they meet to the left, then by how far back
+  // along each path its last placed segment is (decisionStep: the smallest
+  // k >= 1 where path[pathIdx - k].y is set, or pathIdx + 1 when none is) and
+  // then by that segment's y
+  const incomingKeys = stacked.map(({ entry, left }) => {
     const [readID, pathIdx] = entry
     const path = state.reads[readID]!.path
     let decisionStep = pathIdx + 1
@@ -1406,10 +1422,12 @@ function placeReadSet(
         break
       }
     }
-    return { entry, decisionStep, y: foundY }
+    return { entry, left, decisionStep, y: foundY }
   })
-  incomingKeys.sort(compareIncomingReadKeys)
-  incomingReads = incomingKeys.map(k => k.entry)
+  incomingKeys.sort(
+    (a, b) => compareLeftRanks(a.left, b.left) || compareIncomingReadKeys(a, b),
+  )
+  const incomingReads = incomingKeys.map(k => k.entry)
 
   let currentY = startY
   const incomingAt = new Map<number, Span>()
@@ -1534,53 +1552,6 @@ function forwardStrandSpan(read: Track, pathIndex: number, node: Node): Span {
 
 function basesBetween(a: Span, b: Span) {
   return Math.max(b.start - a.end, a.start - b.end)
-}
-
-interface ElementWithoutNode {
-  readIndex: number
-  pathIndex: number
-  previousY: number | undefined
-  previousNode: number | null | undefined
-}
-
-// compare read segments which are outside of nodes to sort them in a good horizontal
-// and then vertical display order.
-function compareNoNodeReads(
-  state: LayoutState,
-  a: ElementWithoutNode,
-  b: ElementWithoutNode,
-): number {
-  const readA = state.reads[a.readIndex]!
-  const readB = state.reads[b.readIndex]!
-  const segmentA = readA.path[a.pathIndex]!
-  const segmentB = readB.path[b.pathIndex]!
-  // Sort by order by segments
-  if (segmentA.order !== segmentB.order) {
-    return segmentA.order - segmentB.order
-  }
-  // Sort by reads' source track
-  if (readA.sourceTrackID !== readB.sourceTrackID) {
-    return readA.sourceTrackID - readB.sourceTrackID
-  }
-  // Sort by order of previous node
-  if (a.previousNode && b.previousNode) {
-    const prevNodeA = state.nodes[a.previousNode]
-    const prevNodeB = state.nodes[b.previousNode]
-    if (prevNodeA && prevNodeB && prevNodeA.order !== prevNodeB.order) {
-      return prevNodeA.order - prevNodeB.order
-    }
-  }
-  // Segments on the reverse-going part of a cycle go below the rest, in
-  // reverse order, so a loop that starts on the outside stays there and rolls
-  // up in order with the other loops.
-  const aPrev = a.previousY ?? 0
-  const bPrev = b.previousY ?? 0
-  const aReverse = segmentA.betweenCycleReverseTraversal === true
-  const bReverse = segmentB.betweenCycleReverseTraversal === true
-  if (aReverse !== bReverse) {
-    return aReverse ? 1 : -1
-  }
-  return aReverse ? bPrev - aPrev : aPrev - bPrev
 }
 
 // Order reads leaving a node by the y of each one's last placed segment, else

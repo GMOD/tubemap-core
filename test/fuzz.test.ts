@@ -118,6 +118,29 @@ function readsDrawnOverEachOther(layout: TubeMapLayout) {
   )
 }
 
+function curvesCrossingBetweenTheSamePlaces(layout: TubeMapLayout) {
+  const groups = Map.groupBy(layout.shapes.curves, curve =>
+    [
+      curve.type,
+      curve.nodeStart,
+      curve.nodeEnd,
+      curve.orderStart,
+      curve.orderEnd,
+    ].join(),
+  )
+  return [...groups.values()].flatMap(group =>
+    group.flatMap((a, i) =>
+      group
+        .slice(i + 1)
+        .flatMap(b =>
+          a.id !== b.id && (a.yStart - b.yStart) * (a.yEnd - b.yEnd) < 0
+            ? [`${a.id} crosses ${b.id} from order ${a.orderStart}`]
+            : [],
+        ),
+    ),
+  )
+}
+
 const drawing = ({ shapes, nodes, tracks, bounds }: TubeMapLayout) => ({
   shapes,
   nodes,
@@ -237,6 +260,10 @@ describe.each(seeds)('graph %i', seed => {
           ),
         ).toEqual([])
       }
+    })
+
+    it('keeps the order of tubes that curve between the same two places', () => {
+      expect(curvesCrossingBetweenTheSamePlaces(laidOut())).toEqual([])
     })
 
     it('keeps the haplotypes of a column in lanes of their own', () => {
