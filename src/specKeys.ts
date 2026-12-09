@@ -227,7 +227,8 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   sequence: {
     takes: 'a list of node names',
     default: 'required',
-    description: 'The nodes it steps on, in order; `-name` is a reverse visit',
+    description:
+      'The nodes it steps on, in order; `-name` is a reverse visit. A haplotype or read that steps on none is left out',
   },
   type: {
     takes: '`haplotype`, `read`',

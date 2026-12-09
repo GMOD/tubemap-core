@@ -540,7 +540,11 @@ function arrangeTopology(
     node.sequenceLength ??= node.seq.length
     state.nodes[i + 1] = node as LayoutNode
   })
-  state.tracks = structuredClone(inputTracks) as Track[]
+  state.tracks = structuredClone(
+    inputTracks.filter(
+      track => track.hidden !== true && track.sequence.length > 0,
+    ),
+  ) as Track[]
   // Secondary alignments never draw, so drop them before the deep copy, the
   // most expensive step in a redraw.
   state.reads = state.config.showReads
@@ -549,20 +553,15 @@ function arrangeTopology(
       ) as Track[])
     : []
 
-  for (let i = state.tracks.length - 1; i >= 0; i -= 1) {
-    const t = state.tracks[i]!
-    t.type ??= 'haplotype'
-    if (t.hidden === true) {
-      state.tracks.splice(i, 1)
-      continue
-    }
-    if (t.indexOfFirstBase !== undefined) {
-      state.trackForRuler = t.name
-    }
-  }
   if (state.tracks.length === 0) {
     return undefined
   }
+  for (const track of state.tracks) {
+    track.type ??= 'haplotype'
+  }
+  state.trackForRuler = state.tracks.find(
+    track => track.indexOfFirstBase !== undefined,
+  )?.name
 
   // Run against the visible tracks only, so hiding the reference doesn't leave
   // the layout straightened around a track that is no longer drawn.
@@ -651,7 +650,10 @@ export function facetHoldsRead(
 function references(topology: TubeMapTopology): Set<TopologyTrack> {
   return new Set(
     topology.tracks.filter(
-      (track, i) => i === 0 || track.name === topology.trackForRuler,
+      (track, i) =>
+        i === 0 ||
+        (topology.trackForRuler !== undefined &&
+          track.name === topology.trackForRuler),
     ),
   )
 }
@@ -956,7 +958,7 @@ function place(
     state.tracks = [haplotypeBands.ref]
   }
 
-  calculateTrackWidth(state)
+  calculateTrackWidth(state, topology.tracks)
   generateLaneAssignment(state)
   // also places the nodes that only filtered-out reads visit
   generateReadOnlyNodeAttributes(state)
@@ -1682,12 +1684,14 @@ export function mirroredMismatch(
   }
 }
 
-const COMPLEMENT: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C' }
+const IUPAC_BASES = 'ACGTRYSWKMBDHVNacgtryswkmbdhvn'
+const IUPAC_COMPLEMENTS = 'TGCAYRSWMKVHDBNtgcayrswmkvhdbn'
 
 function getReverseComplement(s: string): string {
   let result = ''
   for (let i = s.length - 1; i >= 0; i -= 1) {
-    result += COMPLEMENT[s.charAt(i)] ?? 'N'
+    const at = IUPAC_BASES.indexOf(s.charAt(i))
+    result += at === -1 ? 'N' : IUPAC_COMPLEMENTS.charAt(at)
   }
   return result
 }
@@ -2570,11 +2574,32 @@ function compareNodesByOrder(
   return 0
 }
 
-function calculateTrackWidth(state: LayoutState): void {
-  const NARROW_WIDTH = 4
-  const sizing = state.config.tubeWidth
+const NARROW_WIDTH = 4
 
-  if (sizing.by !== 'log') {
+function logTubeWidth(track: TopologyTrack, invalid: number) {
+  return track.freq !== undefined
+    ? Math.round((Math.log(Math.max(track.freq, 1)) + 1) * NARROW_WIDTH)
+    : track.type === 'read'
+      ? NARROW_WIDTH
+      : invalid
+}
+
+function calculateTrackWidth(
+  state: LayoutState,
+  topologyTracks: readonly TopologyTrack[],
+): void {
+  const sizing = state.config.tubeWidth
+  if (sizing.by === 'log') {
+    const placeholders = topologyTracks.every(
+      track => logTubeWidth(track, sizing.invalid) === NARROW_WIDTH,
+    )
+    for (const track of state.tracks) {
+      track.width =
+        placeholders && track.freq !== undefined
+          ? sizing.invalid
+          : logTubeWidth(track, sizing.invalid)
+    }
+  } else {
     for (const track of state.tracks) {
       track.width =
         track.type === 'read'
@@ -2583,26 +2608,6 @@ function calculateTrackWidth(state: LayoutState): void {
             ? sizing.px
             : Math.max(1, Math.round(track.freq ?? 1)) * sizing.pxPerHaplotype
     }
-    return
-  }
-
-  const WIDE_WIDTH = sizing.invalid
-  for (const track of state.tracks) {
-    track.width =
-      track.freq !== undefined
-        ? Math.round((Math.log(Math.max(track.freq, 1)) + 1) * NARROW_WIDTH)
-        : track.type === 'read'
-          ? NARROW_WIDTH
-          : WIDE_WIDTH
-  }
-
-  // freqs of 0 and 1 all draw narrow, which means vg gave no real frequencies
-  if (state.tracks.every(track => track.width === NARROW_WIDTH)) {
-    state.tracks.forEach(track => {
-      if (track.freq !== undefined) {
-        track.width = WIDE_WIDTH
-      }
-    })
   }
 }
 
@@ -2878,8 +2883,8 @@ function buildBands(
     const crossingsText =
       edge.crossings === edge.count
         ? ''
-        : `, ${edge.crossings.toLocaleString()} crossings`
-    const label = `${edge.count.toLocaleString()} ${unit}${edge.count === 1 ? '' : 's'}${shareText}${crossingsText}: Node ${edge.sName} → Node ${edge.dName}`
+        : `, ${edge.crossings.toLocaleString('en-US')} crossings`
+    const label = `${edge.count.toLocaleString('en-US')} ${unit}${edge.count === 1 ? '' : 's'}${shareText}${crossingsText}: Node ${edge.sName} → Node ${edge.dName}`
     state.bandMeta.set(id, { count: edge.count, label })
     // Place each synthetic band so it touches *only* its endpoint nodes' edges:
     //   • firstNodeOffset = src.sequenceLength → curve exits at src's right

@@ -621,6 +621,73 @@ describe('layoutTubeMap', () => {
     })
   })
 
+  it('reverse-complements a turned node in its own case, IUPAC codes and all', () => {
+    const layout = layoutTubeMap(
+      [
+        { name: '1', seq: 'ACGT' },
+        { name: '2', seq: 'aaccg' },
+        { name: '3', seq: 'GGRT' },
+        { name: '4', seq: 'A*' },
+      ],
+      [{ id: 0, sequence: ['1', '-2', '-3', '-4'], sourceTrackID: 0 }],
+    )!
+    expect(layout.nodes.flatMap(node => [node.seq])).toEqual([
+      'ACGT',
+      'cggtt',
+      'AYCC',
+      'NT',
+    ])
+  })
+
+  it('leaves out a haplotype that steps on no node', () => {
+    const none: InputTrack = {
+      id: 2,
+      name: 'none',
+      sequence: [],
+      sourceTrackID: 0,
+    }
+    const drawn = layoutTubeMap(nodes, tracks)
+    expect(layoutTubeMap(nodes, [...tracks, none])).toEqual(drawn)
+    expect(layoutTubeMap(nodes, [none, ...tracks])).toEqual(drawn)
+    expect(layoutTubeMap(nodes, [none])).toBeUndefined()
+  })
+
+  it('draws a rare haplotype as narrow in its sample’s panel as beside a common one', () => {
+    const counted: InputTrack[] = [
+      { name: 'GRCh38#0#chr1', freq: 1, sequence: ['1', '2', '4'] },
+      { name: 'HG002#1#chr1', freq: 1, sequence: ['1', '3', '4'] },
+      { name: 'HG003#1#chr1', freq: 20, sequence: ['1', '4'] },
+    ].map((track, id) => ({ ...track, id, sourceTrackID: 0 }))
+    const topology = layoutTopology(nodes, counted)!
+    const widths = (layout: TubeMapLayout) =>
+      Object.fromEntries(layout.tracks.map(t => [t.name, t.width]))
+    const whole = widths(placeTubeMap(topology))
+    const { panels } = placeFacets(topology, { facet: { field: 'sample' } })
+    expect(panels.map(panel => panel.facet)).toEqual([
+      { field: 'sample', key: 'HG002' },
+      { field: 'sample', key: 'HG003' },
+    ])
+    for (const { layout } of panels) {
+      expect(whole).toMatchObject(widths(layout))
+    }
+  })
+
+  it('splits unnamed haplotypes from the reference when no track carries a ruler', () => {
+    const unnamed: InputTrack[] = [
+      ['1', '2', '4'],
+      ['1', '3', '4'],
+      ['1', '4'],
+    ].map((sequence, id) => ({ id, sequence, sourceTrackID: 0 }))
+    const { panels } = placeFacets(layoutTopology(nodes, unnamed)!, {
+      facet: { field: 'sample' },
+    })
+    expect(panels).toHaveLength(1)
+    expect(panels[0]).toMatchObject({
+      facet: { field: 'sample', key: null },
+      haplotypeCount: 2,
+    })
+  })
+
   it('returns undefined when every track is hidden', () => {
     const hidden = tracks.map(t => ({ ...t, hidden: true }))
     expect(

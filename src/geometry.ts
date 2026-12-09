@@ -202,7 +202,7 @@ export function nodeOutlinePath(node: Node): string {
   let y = node.y - 9
 
   // top straight
-  if (node.width > 1) {
+  if (node.pixelWidth > 0) {
     x += node.pixelWidth
     d += ` L ${x} ${y}`
   }
@@ -224,7 +224,7 @@ export function nodeOutlinePath(node: Node): string {
   y += 9
 
   // bottom straight
-  if (node.width > 1) {
+  if (node.pixelWidth > 0) {
     x -= node.pixelWidth
     d += ` L ${x} ${y}`
   }

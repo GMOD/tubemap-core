@@ -48,6 +48,9 @@ headless rendering) are in its
   (`b1536a8`)
 - `placeFacets` stacks one aligned panel per read group, read sample or PanSN
   haplotype sample (`084bc96`, `3fa63a5`), or per walk the spec's `walks` lifts
+- A panel draws each tube as wide as the unfaceted view does: whether the
+  frequencies are vg's placeholders is judged over every haplotype of the
+  topology, not over the panel's
 
 ### Options
 
@@ -101,7 +104,8 @@ headless rendering) are in its
 ### Strand and orientation
 
 - The pass that straightens the reference reverse-complements each node it
-  turns; upstream only reverses the sequence (`378eaf4`)
+  turns, keeping lower case and IUPAC codes; upstream only reverses the sequence
+  (`378eaf4`)
 - The straightening pass turns reads around with the nodes it turns; upstream
   leaves their reverse visits in place, which produce a double turnaround
   (`497c2d5`)
@@ -136,6 +140,8 @@ headless rendering) are in its
 - `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`)
 - The layout throws naming the track and the unknown node it visits; upstream
   fails later on `undefined` (`2f36cb8`)
+- A haplotype that steps on no node is left out, as a read that steps on none
+  already was
 
 ## Speed
 

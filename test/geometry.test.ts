@@ -66,3 +66,19 @@ describe('flattenPath', () => {
     expect(() => flattenPath('M 0 0 A 1 1 0 0 1 2 2')).toThrow(/A/)
   })
 })
+
+describe('nodeOutlinePath', () => {
+  it('reaches 9 px past a node’s extent, however narrow a value draws it', () => {
+    for (const value of [0, 6, 20]) {
+      const layout = layoutTubeMap(nodes, tracks, [], {
+        nodes: { encoding: { width: { value } } },
+      })!
+      const node = layout.nodes[1]!
+      const xs = flattenPath(nodeOutlinePath(node)).map(([x]) => x)
+      expect([Math.min(...xs), Math.max(...xs)]).toEqual([
+        node.x - 9,
+        node.x + value + 9,
+      ])
+    }
+  })
+})
