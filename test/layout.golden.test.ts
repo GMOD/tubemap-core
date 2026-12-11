@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { curvePaths } from '../src/geometry.ts'
 import { layoutTopology, layoutTubeMap, placeFacets } from '../src/layout.ts'
+import { pushAll } from '../src/pushAll.ts'
 import { appearanceOf } from './appearance.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
@@ -145,7 +146,9 @@ const appearance: string[] = []
 
 function expectGolden(name: string, text: string | undefined) {
   const { curves }: { curves?: TrackCurve[] } = JSON.parse(text ?? '{}')
-  appearance.push(...(curves ? appearanceOf(name, curves) : []))
+  if (curves) {
+    pushAll(appearance, appearanceOf(name, curves))
+  }
   return expect(text).toMatchFileSnapshot(`layout-golden/${name}.json`)
 }
 

@@ -8,6 +8,7 @@ import {
   placeFacets,
   placeTubeMap,
 } from '../src/layout.ts'
+import { maxOf } from '../src/minMax.ts'
 import { FACET_FIELDS } from '../src/readSpec.ts'
 import { basesDrawnOver, basesStated } from './fuzzBases.ts'
 import { fuzzGraph } from './fuzzGraphs.ts'
@@ -230,9 +231,7 @@ describe.each(seeds)('graph %i', seed => {
             panel.offsetY + panel.layout.bounds.minY,
           ).toBeGreaterThanOrEqual(bottoms[i - 1] ?? -Infinity)
         })
-        expect(Math.max(...bottoms)).toBeLessThanOrEqual(
-          faceted.bounds.maxY + 1e-6,
-        )
+        expect(maxOf(bottoms)).toBeLessThanOrEqual(faceted.bounds.maxY + 1e-6)
       }
     })
 

@@ -5,7 +5,9 @@
 // placeTubeMap stacks a chosen set of tracks and reads on that topology.
 import { groupBy } from './groupBy.ts'
 import { MinHeap } from './minHeap.ts'
+import { maxOf, minOf } from './minMax.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
+import { pushAll } from './pushAll.ts'
 import { BAND_ID_BASE, unreadInput } from './readInputs.ts'
 import { BOUNDS, tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
 
@@ -1006,8 +1008,8 @@ export function placeFacets(
   return {
     panels,
     bounds: {
-      minX: Math.min(...panels.map(p => p.layout.bounds.minX)),
-      maxX: Math.max(...panels.map(p => p.layout.bounds.maxX)),
+      minX: minOf(panels.map(p => p.layout.bounds.minX)),
+      maxX: maxOf(panels.map(p => p.layout.bounds.maxX)),
       minY: panels[0]!.layout.bounds.minY - FACET_LABEL_HEIGHT,
       maxY: bottom,
     },
@@ -2799,8 +2801,8 @@ function generateSVGShapesFromPath(state: LayoutState): void {
     }
     const exitX = (seg: Segment) =>
       seg.isForward ? orderEndX[seg.order]! : orderStartX[seg.order]!
-    const beyond = (isForward: boolean, ...xs: number[]) =>
-      isForward ? Math.max(...xs) : Math.min(...xs)
+    const beyond = (isForward: boolean, xs: readonly number[]) =>
+      isForward ? maxOf(xs) : minOf(xs)
     const band = state.bandMeta.has(id)
     const last = path[path.length - 1]!
     const endX = band
@@ -2828,12 +2830,11 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       const step = seg.order - prev.order
       const crosses = step === 1 || step === -1
       const readEnds = type === 'read' && seg === last
-      const xEnd = beyond(
-        prev.isForward,
+      const xEnd = beyond(prev.isForward, [
         exitX(prev),
         xStart,
         ...(readEnds && !crosses ? [endX] : []),
-      )
+      ])
       if (xEnd !== xStart) {
         rectangle(xStart, xEnd, yStart, prev.isForward)
       }
@@ -2841,7 +2842,7 @@ function generateSVGShapesFromPath(state: LayoutState): void {
       if (crosses) {
         const entryX =
           step === 1 ? orderStartX[seg.order]! : orderEndX[seg.order]!
-        const xNext = readEnds ? beyond(step === -1, entryX, endX) : entryX
+        const xNext = readEnds ? beyond(step === -1, [entryX, endX]) : entryX
         state.shapes.curves.push({
           xStart: step === 1 ? xEnd : xEnd + 1,
           yStart,
@@ -3571,9 +3572,9 @@ function mergeNodes(state: LayoutState): void {
         mismatch.pos += by
       })
       if (absorbed[index] === 1 && !isReverse(nodeName) && i > 0) {
-        mergedEntries.at(-1)!.mismatches.push(...mismatches)
+        pushAll(mergedEntries.at(-1)!.mismatches, mismatches)
       } else if (absorbed[index] === 1 && isReverse(nodeName) && i < last) {
-        carried.push(...mismatches)
+        pushAll(carried, mismatches)
       } else {
         const name = state.nodes[origin[index]!]!.name
         const merged = isReverse(nodeName) ? reverse(name) : name
@@ -3629,7 +3630,7 @@ function mismatchesByVisit(
       at += 1
     }
     if (at < sequence.length) {
-      byVisit[at]!.push(...mismatches)
+      pushAll(byVisit[at]!, mismatches)
       from = at + 1
     }
   }

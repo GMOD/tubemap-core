@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "import", "oxc", "vitest"],
+  "jsPlugins": ["./oxlint-rules.mjs"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -12,6 +13,7 @@
     "node": true
   },
   "rules": {
+    "local/no-spread-arguments": "error",
     "eslint/curly": "error",
     "eslint/eqeqeq": "error",
     "eslint/object-shorthand": "error",
@@ -107,5 +109,12 @@
       }
     }
   ],
-  "ignorePatterns": ["dist", "esm", "coverage", "scripts", ".claude"]
+  "ignorePatterns": [
+    "oxlint-rules.mjs",
+    "dist",
+    "esm",
+    "coverage",
+    "scripts",
+    ".claude"
+  ]
 }

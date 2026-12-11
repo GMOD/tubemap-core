@@ -20,6 +20,7 @@ import {
   placeTubeMap,
   topologySpec,
 } from '../src/layout.ts'
+import { maxOf, minOf } from '../src/minMax.ts'
 import { readMismatches } from '../src/mismatches.ts'
 
 import type {
@@ -206,8 +207,8 @@ describe('layoutTubeMap', () => {
     const xs = layout.shapes.corners.flatMap(corner =>
       flattenPath(corner.path).map(([x]) => x),
     )
-    expect(Math.max(...xs)).toBeLessThanOrEqual(layout.bounds.maxX)
-    expect(Math.min(...xs)).toBeGreaterThanOrEqual(layout.bounds.minX)
+    expect(maxOf(xs)).toBeLessThanOrEqual(layout.bounds.maxX)
+    expect(minOf(xs)).toBeGreaterThanOrEqual(layout.bounds.minX)
   })
 
   it('marks the nodes switched that a reference walking backwards turns', () => {
@@ -246,7 +247,7 @@ describe('layoutTubeMap', () => {
       .filter(t => t.type === 'haplotype')
       .flatMap(t => t.path.filter(s => s.node === start.node).map(s => s.y!))
     expect(haplotypesThere).toHaveLength(2)
-    expect(start.y).toBeGreaterThan(Math.max(...haplotypesThere))
+    expect(start.y).toBeGreaterThan(maxOf(haplotypesThere))
   })
 
   it('takes a track passed among the reads for a read, whatever its type', () => {
@@ -549,7 +550,7 @@ describe('layoutTubeMap', () => {
         expect(path).not.toMatch(/NaN|undefined/)
       }
       const used = new Set(layout.nodes.map(n => n.order).filter(o => o >= 0))
-      expect(used.size).toBe(Math.max(...used) + 1)
+      expect(used.size).toBe(maxOf(used) + 1)
     }
   })
 
@@ -924,7 +925,7 @@ describe('layoutTubeMap', () => {
       const ends = layout.shapes.rectangles
         .filter(r => r.id === 11)
         .map(r => r.xEnd)
-      expect(Math.max(...ends)).toBeGreaterThan(two.x + two.pixelWidth)
+      expect(maxOf(ends)).toBeGreaterThan(two.x + two.pixelWidth)
       const stems = layout.shapes.verticalRectangles
         .filter(r => r.xStart > two.x + two.pixelWidth + 5)
         .map(r => r.xStart)
@@ -1346,8 +1347,8 @@ describe('layoutTubeMap', () => {
       n => n.name === '1' || n.name === '2',
     )
     const read = layout.shapes.rectangles.filter(r => r.type === 'read')
-    expect(Math.min(...read.map(r => r.xStart))).toBeGreaterThan(one!.x - 9)
-    expect(Math.max(...read.map(r => r.xEnd))).toBeLessThan(snp!.x + 9)
+    expect(minOf(read.map(r => r.xStart))).toBeGreaterThan(one!.x - 9)
+    expect(maxOf(read.map(r => r.xEnd))).toBeLessThan(snp!.x + 9)
   })
 
   // the x of each edge's control points, top edge first
@@ -2535,13 +2536,13 @@ describe('layoutTubeMap', () => {
               node.y + node.contentHeight,
             )
           }
-          const bandsEnd = Math.max(
-            ...inNode
+          const bandsEnd = maxOf(
+            inNode
               .filter(s => s.read.haplotypeShare)
               .map(s => s.y + s.read.width),
           )
-          const readsStart = Math.min(
-            ...inNode.filter(s => !s.read.haplotypeShare).map(s => s.y),
+          const readsStart = minOf(
+            inNode.filter(s => !s.read.haplotypeShare).map(s => s.y),
           )
           expect(bandsEnd).toBeLessThanOrEqual(readsStart)
         })

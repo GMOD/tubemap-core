@@ -1,3 +1,5 @@
+import { minOf } from '../src/minMax.ts'
+
 import type { TrackCurve } from '../src/types.ts'
 
 type Point = [number, number]
@@ -47,8 +49,8 @@ function cubicEdges(path: string, steps: number) {
 }
 
 function distanceToPolyline([px, py]: Point, line: readonly Point[]) {
-  return Math.min(
-    ...line.slice(1).map(([bx, by], k) => {
+  return minOf(
+    line.slice(1).map(([bx, by], k) => {
       const [ax, ay] = line[k]!
       const dx = bx - ax
       const dy = by - ay
@@ -68,7 +70,7 @@ export function narrowestShare(curve: TrackCurve, steps = 32) {
   const [top, bottom] = cubicEdges(curve.path!, steps)
   return top === undefined || bottom === undefined || curve.width === 0
     ? 1
-    : Math.min(...top.map(p => distanceToPolyline(p, bottom))) / curve.width
+    : minOf(top.map(p => distanceToPolyline(p, bottom))) / curve.width
 }
 
 const share = (n: number) => n.toFixed(2)

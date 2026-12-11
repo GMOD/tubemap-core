@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import { layoutTubeMap } from '../src/layout.ts'
+import { maxOf, minOf } from '../src/minMax.ts'
 import { narrowestShare } from './appearance.ts'
 
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
@@ -76,10 +77,7 @@ describe('nodeOutlinePath', () => {
       })!
       const node = layout.nodes[1]!
       const xs = flattenPath(nodeOutlinePath(node)).map(([x]) => x)
-      expect([Math.min(...xs), Math.max(...xs)]).toEqual([
-        node.x - 9,
-        node.x + value + 9,
-      ])
+      expect([minOf(xs), maxOf(xs)]).toEqual([node.x - 9, node.x + value + 9])
     }
   })
 })
@@ -173,7 +171,7 @@ describe('curvePaths', () => {
       'read',
     )
   const thinnest = (curves: TrackCurve[]) =>
-    Math.min(...curves.map(c => narrowestShare(c)))
+    minOf(curves.map(c => narrowestShare(c)))
 
   it.each(
     [7, 15, 40].flatMap(width => [30, 60, 120].map(rise => [width, rise])),

@@ -3,6 +3,7 @@
 // draws as an SVG `d` attribute or, through Path2D, on a canvas, and
 // flattenPath turns either into points for a renderer that fills polygons.
 import { groupBy } from './groupBy.ts'
+import { maxOf, minOf } from './minMax.ts'
 
 import type { Node, TrackCurve, TrackType } from './types.ts'
 
@@ -104,12 +105,8 @@ export function curvePaths(
     curveGroup.sort(compareLanes)
     const first = curveGroup[0]!
     const rightward = first.xEnd >= first.xStart
-    const gapStart = (rightward ? Math.max : Math.min)(
-      ...curveGroup.map(c => c.xStart),
-    )
-    const gapEnd = (rightward ? Math.min : Math.max)(
-      ...curveGroup.map(c => c.xEnd),
-    )
+    const gapStart = (rightward ? maxOf : minOf)(curveGroup.map(c => c.xStart))
+    const gapEnd = (rightward ? minOf : maxOf)(curveGroup.map(c => c.xEnd))
     const spread = spreads(curveGroup, Math.abs(gapEnd - gapStart), gapWidth)
     // share of the gap at which a boundary between the group's tubes turns,
     // for a curve that rises; one that falls turns at its complement
