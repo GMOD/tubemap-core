@@ -117,6 +117,43 @@ describe('readMismatches', () => {
     expect(readMismatches(layout).map(m => m.softClip)).toEqual([true, false])
   })
 
+  it('does not mark an internal insertion as a soft clip when blank visits are omitted', () => {
+    const read: InputTrack = {
+      id: 0,
+      name: 'r1',
+      type: 'read',
+      sequence: ['1', '2', '4'],
+      sourceTrackID: 1,
+      firstNodeOffset: 0,
+      finalNodeCoverLength: 1,
+      sequenceNew: [
+        {
+          nodeName: '2',
+          mismatches: [
+            { type: 'insertion', pos: 0, seq: 'AA' },
+            { type: 'insertion', pos: 1, seq: 'TT' },
+          ],
+        },
+      ],
+    }
+    const { layout } = layoutWith(read)
+    expect(readMismatches(layout).map(m => m.softClip)).toEqual([false, false])
+  })
+
+  it('still marks an insertion at the last covered base with blank visits omitted', () => {
+    const read: InputTrack = {
+      ...readThrough4(['1', '4']),
+      sequenceNew: [
+        {
+          nodeName: '4',
+          mismatches: [{ type: 'insertion', pos: 5, seq: 'AA' }],
+        },
+      ],
+    }
+    const { layout } = layoutWith(read)
+    expect(readMismatches(layout).map(m => m.softClip)).toEqual([true])
+  })
+
   it('walks a read’s path once however many nodes carry an edit', () => {
     const chain: InputNode[] = Array.from({ length: 200 }, (_, i) => ({
       name: `n${i}`,

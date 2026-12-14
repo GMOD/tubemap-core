@@ -35,7 +35,7 @@ export function readMismatches(layout: TubeMapLayout): ReadMismatch[] {
     // each entry's visit comes after the previous entry's, so a read that
     // revisits a node finds its second visit
     let from = 0
-    entries.forEach((entry, i) => {
+    entries.forEach(entry => {
       const nodeIndex = nodeMap.get(forward(entry.nodeName))
       const node = nodeIndex === undefined ? undefined : nodes[nodeIndex]
       let pathIndex = from
@@ -80,8 +80,8 @@ export function readMismatches(layout: TubeMapLayout): ReadMismatch[] {
           seq: mm.seq,
           softClip:
             mm.type === 'insertion' &&
-            ((i === 0 && edit.pos === (read.firstNodeOffset ?? 0)) ||
-              (i === entries.length - 1 &&
+            ((pathIndex === 0 && edit.pos === (read.firstNodeOffset ?? 0)) ||
+              (pathIndex === read.path.length - 1 &&
                 edit.pos === (read.finalNodeCoverLength ?? 0))),
         })
       }
