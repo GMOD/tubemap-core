@@ -3,6 +3,7 @@ import { forward, isReverse } from './strand.ts'
 
 import type { LayoutConfig } from './config.ts'
 import type { Part, TopologyHost, TopologySpec } from './spec.ts'
+import type { Turns } from './turns.ts'
 import type { LayoutNode, Segment, Track, TrackShapes } from './types.ts'
 
 // Node and Track declare some fields that not every entry gets: layout places
@@ -60,18 +61,11 @@ export interface TubeMapTopology {
   trackForRuler: string | undefined
 }
 
-// One haplotype's segment in a column, with the segments beside it on its path in
-// the columns to its left and right, or its nearest visits there. `joined` is the
-// left one where a step of the path, which is drawn, runs between the two, and
-// `turned` the segment before it on the path where the tube turns around between
-// them, both being in this column.
+// One haplotype's segment in a column, and its place on the haplotype's path
 export interface TubeSegment {
   track: Track
   segment: Segment
-  left: Segment | undefined
-  right: Segment | undefined
-  joined: Segment | undefined
-  turned: Segment | undefined
+  at: number
 }
 
 // The segments of one column that visit one node, or a single segment passing
@@ -107,8 +101,7 @@ export interface LayoutState {
   nodeOrders: (number | undefined)[]
   // The haplotypes' lanes (not the reads'), top to bottom in each order slot.
   columns: LaneBlock[][]
-  extraLeft: number[]
-  extraRight: number[]
+  turns: Turns
   // horizontal order of the rightmost node
   maxOrder: number
   shapes: TrackShapes
@@ -126,8 +119,7 @@ export function emptyState(config: LayoutConfig): LayoutState {
     nodesPerOrder: [],
     nodeOrders: [],
     columns: [],
-    extraLeft: [],
-    extraRight: [],
+    turns: { slots: new Map(), left: [], right: [] },
     maxOrder: -1,
     shapes: emptyTrackShapes(),
     trackForRuler: undefined,

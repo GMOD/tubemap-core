@@ -2,6 +2,7 @@
 // box around them all
 import { maxOf, minOf } from './minMax.ts'
 import { clampedXCoordinateOfBaseWithinNode } from './nodeX.ts'
+import { SLOT_PX } from './turns.ts'
 
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
 import type { ImageBounds, Segment, Track } from './types.ts'
@@ -100,9 +101,6 @@ function readBaseX(state: LayoutState, seg: Segment, base: number): number {
 // transforms the info in the tracks' path attribute into actual coordinates
 // and saves them in shapes.rectangles and shapes.curves
 export function generateSVGShapesFromPath(state: LayoutState): void {
-  state.extraLeft = new Array<number>(state.maxOrder + 1).fill(0)
-  state.extraRight = new Array<number>(state.maxOrder + 1).fill(0)
-
   // generate x coords where each order starts and ends
   const orderStartX: number[] = []
   const orderEndX: number[] = []
@@ -118,7 +116,6 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
 
   const reference = state.tracks[0]
 
-  // Helps generation of verticalRectangles, correct increments of extraRight and extraLeft
   state.tracks.sort(compareTrackByInitialOrdering)
 
   state.tracks.forEach(track => {
@@ -142,6 +139,9 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
     }
     const exitX = (seg: Segment) =>
       seg.isForward ? orderEndX[seg.order]! : orderStartX[seg.order]!
+    // px a lane change starts or ends past a column, clear of the turns there
+    const clear = (order: number, right: boolean) =>
+      right ? state.turns.right[order]! : -state.turns.left[order]!
     const beyond = (isForward: boolean, xs: readonly number[]) =>
       isForward ? maxOf(xs) : minOf(xs)
     const band = state.bandMeta.has(id)
@@ -172,7 +172,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       const crosses = step === 1 || step === -1
       const readEnds = type === 'read' && seg === last
       const xEnd = beyond(prev.isForward, [
-        exitX(prev),
+        exitX(prev) + (crosses ? clear(prev.order, prev.isForward) : 0),
         xStart,
         ...(readEnds && !crosses ? [endX] : []),
       ])
@@ -182,7 +182,8 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       const yEnd = seg.y!
       if (crosses) {
         const entryX =
-          step === 1 ? orderStartX[seg.order]! : orderEndX[seg.order]!
+          clear(seg.order, step === -1) +
+          (step === 1 ? orderStartX[seg.order]! : orderEndX[seg.order]!)
         const xNext = readEnds ? beyond(step === -1, [entryX, endX]) : entryX
         state.shapes.curves.push({
           xStart: step === 1 ? xEnd : xEnd + 1,
@@ -208,7 +209,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
           { x: xEnd, edge: exitX(prev) },
           yStart,
           yEnd,
-          seg.order,
+          state.turns.slots.get(seg)!,
         )
         xStart = xEnd
       }
@@ -225,9 +226,8 @@ const MIN_BEND_WIDTH = 7
 
 // Emit the vertical rectangles + rounded corners for a track turning around at
 // one end of an order slot. The two directions are mirror images of each other:
-// a forward-to-reverse turn bulges out to the right of the node and consumes an
-// `extraRight` slot, a reverse-to-forward turn bulges out to the left and
-// consumes an `extraLeft` slot. `dir` is +1 for right, -1 for left.
+// a forward-to-reverse turn bulges out to the right of the node and a
+// reverse-to-forward turn to the left. `dir` is +1 for right, -1 for left.
 function generateTurnaround(
   state: LayoutState,
   { width: trackWidth, id: trackID, name: trackName, type }: Track,
@@ -237,12 +237,10 @@ function generateTurnaround(
   { x, edge }: { x: number; edge: number },
   yStart: number,
   yEnd: number,
-  order: number,
+  slot: number,
 ): void {
-  const extra = dir === 1 ? state.extraRight : state.extraLeft
-  const offset = 10 * extra[order]!
   // The turn's apex, and the outward direction from it.
-  const apex = edge + dir * (offset + 5)
+  const apex = edge + dir * (SLOT_PX * slot + 5)
   const radius = MIN_BEND_WIDTH
   const stem = Math.min(MIN_BEND_WIDTH, trackWidth)
   const yTop = Math.min(yStart, yEnd)
@@ -295,5 +293,4 @@ function generateTurnaround(
   d += ` Q ${inner} ${yTop + trackWidth} ${apex} ${yTop + trackWidth}`
   d += ' Z '
   state.shapes.corners.push({ path: d, id: trackID, name: trackName, type })
-  extra[order]! += 1
 }

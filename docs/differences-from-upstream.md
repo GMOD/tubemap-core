@@ -153,8 +153,9 @@ headless rendering) are in its
   crossings among the 91 walks from MICB to KIR3DL1, which draw with 32. The
   columns are swept from the right and the left in turn while tubes cross less
   for it, a wide tube counting for more and a tube turning across another for
-  half. The reference is ordered as any other haplotype is, so it can start
-  below others, where upstream starts the first track on top
+  half. Tubes that turn around together are ordered so that their turns ring
+  each other. The reference is ordered as any other haplotype is, so it can
+  start below others, where upstream starts the first track on top
 - Each node, and each tube passing in a gap, keeps the height its own tubes had
   in the column before, where it has room. Upstream moves a whole column by one
   shift, so a tube passing a tall bubble steps with every column of it. Of
@@ -163,6 +164,12 @@ headless rendering) are in its
   height, inside any longer one of its source over it. Upstream puts it under
   the nodes of each column in turn, so a long deletion steps up and down with
   every column it skips
+- A turn takes the place nearest its column that is outside the turns within its
+  rows, and shares it with turns at other rows. Upstream gives each the next 10
+  px out in the order they are drawn, so inner turns cross outer ones. Lane
+  changes end short of the turns beside a column, where upstream runs one over
+  the other. Crossings at the turns of an HPRC chr14 inversion go from 3,905 to
+  1,803
 - Column gaps grow with the square root of a lane change's rise past 35 px, so
   one long jump no longer sets its whole column's width. The viewer draws
   hprc-chrM 29% narrower as a result (`8be2cec`)

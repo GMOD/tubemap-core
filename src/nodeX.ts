@@ -5,23 +5,26 @@ import { compareNodesByOrder } from './state.ts'
 import type { LayoutState } from './state.ts'
 import type { Node } from './types.ts'
 
+// The least px between a column and the next
+const MIN_GAP = 40
+
 // calculates the concrete values for the nodes' x-coordinates
 export function generateNodeXCoords(state: LayoutState): void {
   let currentX = 0
-  let nextX = 20
+  let nextX = MIN_GAP / 2
   let currentOrder = -1
   const sortedNodes = state.nodes.slice()
   sortedNodes.sort(compareNodesByOrder)
-  const extra = calculateExtraSpace(state)
+  const extra = extraGaps(state)
 
   sortedNodes.forEach(node => {
     if (node.order >= 0) {
       if (node.order > currentOrder) {
         currentOrder = node.order
-        currentX = nextX + 10 * extra[node.order]!
+        currentX = nextX + extra[node.order]!
       }
       node.x = currentX
-      nextX = Math.max(nextX, currentX + 40 + node.pixelWidth)
+      nextX = Math.max(nextX, currentX + MIN_GAP + node.pixelWidth)
     }
   })
 }
@@ -30,60 +33,34 @@ export function generateNodeXCoords(state: LayoutState): void {
 // slope; one rising further turns steeper
 const RISE_KNEE = 35
 
-// The extra space, in units of 10 px, that a gap takes for a track rising or
-// falling `rise` px across it. Past RISE_KNEE it grows with the square root of
-// the rise, so a long jump steepens its curve more than it widens the column.
+// The px a gap widens by for a track rising or falling `rise` px across it. Past
+// RISE_KNEE it grows with the square root of the rise, so a long jump steepens
+// its curve more than it widens the column.
 function riseExtra(rise: number): number {
-  return rise <= RISE_KNEE
-    ? rise / 17.5
-    : (RISE_KNEE / 17.5) * Math.sqrt(rise / RISE_KNEE)
+  return (
+    (rise <= RISE_KNEE ? rise : RISE_KNEE * Math.sqrt(rise / RISE_KNEE)) / 1.75
+  )
 }
 
-// calculates additional horizontal space needed between two nodes
-// two neighboring nodes have to be moved further apart if there is a lot going on in between them
-// -> edges turning to vertical orientation should not overlap
-function calculateExtraSpace(state: LayoutState): number[] {
-  const slots = state.maxOrder + 1
-  const leftSideEdges = new Array<number>(slots).fill(0)
-  const rightSideEdges = new Array<number>(slots).fill(0)
-  const fallAngleAdjustment = new Array<number>(slots).fill(0)
-  const extra: number[] = []
-
-  state.tracks.forEach(track => {
-    for (let i = 1; i < track.path.length; i += 1) {
-      const seg = track.path[i]!
-      const prevSeg = track.path[i - 1]!
-      // Track is going to the same node, account for space taken up by edges looping around
-      if (seg.order === prevSeg.order) {
-        // repeat or translocation
-        if (seg.isForward) {
-          leftSideEdges[seg.order]! += 1
-        } else {
-          rightSideEdges[seg.order]! += 1
-        }
-      } else {
-        // TODO: Extra space should also be accounted when there are too many tracks curving at the nodes
-        const gap = Math.max(seg.order, prevSeg.order)
-        fallAngleAdjustment[gap] = Math.max(
-          riseExtra(Math.abs((seg.y ?? 0) - (prevSeg.y ?? 0))),
-          fallAngleAdjustment[gap]!,
+// The px each column's gap to the one before it takes over the least: room for
+// the turns on both sides of it, and between them for its steepest lane change
+function extraGaps({ tracks, turns, maxOrder }: LayoutState): number[] {
+  const rises = new Array<number>(maxOrder + 1).fill(0)
+  for (const { path } of tracks) {
+    path.forEach((segment, i) => {
+      const before = path[i - 1]
+      if (before !== undefined && before.order !== segment.order) {
+        const gap = Math.max(segment.order, before.order)
+        rises[gap] = Math.max(
+          rises[gap]!,
+          Math.abs((segment.y ?? 0) - (before.y ?? 0)),
         )
       }
-    }
-  })
-
-  extra.push(Math.max(0, leftSideEdges[0]! - 1))
-  for (let i = 1; i <= state.maxOrder; i += 1) {
-    // Extra space uses space needed for edges(tracks looping), or space needed to limit rise/fall angle, whichever is larger
-    extra.push(
-      Math.max(
-        Math.max(0, leftSideEdges[i]! - 1) +
-          Math.max(0, rightSideEdges[i - 1]! - 1),
-        fallAngleAdjustment[i]!,
-      ),
-    )
+    })
   }
-  return extra
+  return rises.map(
+    (rise, i) => turns.left[i]! + (turns.right[i - 1] ?? 0) + riseExtra(rise),
+  )
 }
 
 // returns the x coordinate (in pixels) of (the left side) of the given base

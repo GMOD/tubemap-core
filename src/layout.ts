@@ -40,6 +40,7 @@ import {
   generateNodeMap,
   generateTrackIndexSequences,
 } from './state.ts'
+import { placeTurns } from './turns.ts'
 
 import type { FacetSubset } from './facets.ts'
 import type {
@@ -589,6 +590,7 @@ function place(
 
   placeReads(state)
   state.tracks = state.tracks.concat(state.reads)
+  state.turns = placeTurns(state)
 
   if (x === 'measure') {
     generateNodeXCoords(state)
