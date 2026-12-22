@@ -169,7 +169,7 @@ describe('layoutTubeMap golden output', () => {
     }
   }
 
-  // 2.5 Mb of a coarse tier, which states links and no walks: insertions, skips
+  // Part of a coarse tier, which states links and no walks: insertions, skips
   // one inside another and the two links of an inversion
   it('links of the human coarse tier over 17q21.31', async () => {
     const {

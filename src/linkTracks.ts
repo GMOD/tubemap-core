@@ -36,15 +36,18 @@ const trailName = (steps: Trail) =>
 // Tracks that draw a graph which states its links and no walks, such as
 // gfa-to-tabix's coarse tier, to lay out as the reads beside `reference`, a
 // walk through the graph. Every link the reference does not take is drawn once.
-// The links are joined end to end into as few tracks as reach the reference at
-// both ends, so an allele of several nodes is one tube; which way in is joined to
-// which way out where alleles branch is the links' order, not a haplotype's.
+// A track follows links not yet drawn from the reference until it is back on it
+// or none is left, so an allele that does not branch is one tube. Where alleles
+// branch, the way it goes is the first the links state, not a haplotype's, and
+// another track draws the way left over. The tracks' ids run on from `firstId`,
+// which leaves out the reference's alone unless it is stated.
 // Every node off the reference that a link reaches has a track run through it,
 // and one that only ends there stops at its edge, as all do at the reference.
 export function linkTracks(
   nodes: readonly InputNode[],
   links: readonly InputLink[],
   reference: InputTrack,
+  { firstId = reference.id + 1 }: { firstId?: number | undefined } = {},
 ): InputTrack[] {
   const lengths = new Map(
     nodes.map(({ name, seq, sequenceLength }) => [
@@ -141,7 +144,7 @@ export function linkTracks(
     const first = sequence[0]!
     const last = sequence.at(-1)!
     return {
-      id: reference.id + 1 + i,
+      id: firstId + i,
       name: trailName(sequence),
       type: 'read',
       sourceTrackID: reference.sourceTrackID,

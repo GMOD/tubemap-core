@@ -95,6 +95,15 @@ describe('linkTracks', () => {
     expect(drawn('r1>a a>a a>r3')).toEqual([['>r1>a>a>r3', LENGTH, 0]])
   })
 
+  it('numbers the tracks from the reference, or from the id it is given', () => {
+    const ids = (options?: { firstId?: number }) =>
+      linkTracks(NODES, linksOf('r1>r3 r2>r4'), reference, options).map(
+        track => track.id,
+      )
+    expect(ids()).toEqual([1, 2])
+    expect(ids({ firstId: 40 })).toEqual([40, 41])
+  })
+
   it('names the unknown node a link joins', () => {
     expect(() => drawn('r1>z')).toThrow('unknown node z')
   })

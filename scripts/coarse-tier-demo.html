@@ -87,7 +87,7 @@
         flex: none;
         cursor: pointer;
       }
-      button[aria-selected='true'] {
+      nav button[aria-pressed='true'] {
         background: var(--bg);
         color: var(--ink);
         font-weight: 600;
@@ -122,7 +122,7 @@
         min-height: 44px;
       }
       input {
-        accent-color: var(--band);
+        accent-color: light-dark(#0019a8, #8fa6ff);
         width: 150px;
       }
       #key {
@@ -139,6 +139,27 @@
         height: 8px;
         border-radius: 4px;
         margin-inline-end: 7px;
+        vertical-align: 2px;
+      }
+      summary {
+        cursor: pointer;
+        min-height: 44px;
+        padding-block: 10px;
+      }
+      #list button {
+        color: inherit;
+        text-align: start;
+        border-radius: 6px;
+      }
+      #list button[aria-pressed='true'] {
+        font-weight: 600;
+      }
+      #list i {
+        display: inline-block;
+        width: 18px;
+        height: 8px;
+        border-radius: 4px;
+        margin-inline-end: 8px;
         vertical-align: 2px;
       }
       #say {
@@ -187,10 +208,10 @@
         <h1>Large changes along whole chromosomes</h1>
         <p>
           Each figure is a pangenome graph with every small variant folded away.
-          The reference is the straight line, and each large change that is left
-          is one tube under it.
+          The reference is the straight line, and the large changes that are
+          left hang under it as tubes.
         </p>
-        <nav role="tablist" id="tabs"></nav>
+        <nav id="tabs" aria-label="Figures"></nav>
       </div>
     </header>
     <main>
@@ -211,6 +232,10 @@
       <ul id="key"></ul>
       <div id="say" aria-live="polite"></div>
       <div id="map"></div>
+      <details>
+        <summary>Every tube as a list</summary>
+        <ol id="list"></ol>
+      </details>
       <footer>
         <p>
           <b>A tube is not a genome.</b> The coarse tier lists a graph's nodes
@@ -227,11 +252,14 @@
         const $ = id => document.getElementById(id)
         const esc = s =>
           String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+        $('tabs').innerHTML = FIGURES.map(
+          f => `<button data-f="${f.id}">${esc(f.tab)}</button>`,
+        ).join('')
         const KEY = {
           skip: 'skip reference',
           insert: 'bring sequence',
           turn: 'turn around or repeat',
-          branch: 'join alleles',
+          branch: 'end off the reference',
         }
         let now = FIGURES[0]
         let held = null
@@ -278,8 +306,9 @@
           const size = Number($('size').value)
           const width = $('map').clientWidth
           const units = width / size
-          $('map').innerHTML = rowsOf(units)
-            .map(([from, to]) => {
+          const rows = rowsOf(units)
+          $('map').innerHTML = rows
+            .map(([from, to], row) => {
               const inside = (a, b) => b > from && a < to
               const pieces = now.pieces.filter(p => inside(p[1], p[2]))
               const nodes = now.nodes.filter(n =>
@@ -320,7 +349,7 @@
                   `<path class="n" data-n="${esc(n[4])}" d="${n[5]}" stroke-width="${1 / size}"/>`,
               )
               // boxes under the tubes take the pointer only where no tube is
-              return `<svg viewBox="${from} ${top} ${to - from} ${bottom - top}" width="${(to - from) * size}" role="img" aria-label="${esc(now.title)}">${boxes.join('')}${paths.join('')}${ticks.join('')}</svg>`
+              return `<svg viewBox="${from} ${top} ${to - from} ${bottom - top}" width="${(to - from) * size}" role="img" aria-label="${esc(now.title)}, row ${row + 1} of ${rows.length}">${boxes.join('')}${paths.join('')}${ticks.join('')}</svg>`
             })
             .join('')
           light(held)
@@ -329,15 +358,21 @@
           $('map').classList.toggle('dim', tube !== null)
           for (const p of document.querySelectorAll('.t'))
             p.classList.toggle('on', p.dataset.t === String(tube))
+          for (const b of document.querySelectorAll('#list button'))
+            b.setAttribute('aria-pressed', b.dataset.t === String(held))
           $('say').textContent = tube === null ? HINT : now.tubes[tube][1]
         }
         function show(id) {
           now = FIGURES.find(f => f.id === id) ?? FIGURES[0]
           held = null
-          $('tabs').innerHTML = FIGURES.map(
-            f =>
-              `<button role="tab" id="tab-${f.id}" data-f="${f.id}" aria-selected="${f === now}">${esc(f.tab)}</button>`,
-          ).join('')
+          for (const tab of document.querySelectorAll('nav button'))
+            tab.setAttribute('aria-pressed', tab.dataset.f === now.id)
+          $('list').innerHTML = now.tubes
+            .map(
+              ([kind, text], t) =>
+                `<li><button data-t="${t}"><i style="background:var(--${kind})"></i>${esc(text)}</button></li>`,
+            )
+            .join('')
           $('title').textContent = now.title
           $('note').textContent =
             `${now.tubes.length} tubes, each a change of ${now.below} or more or part of one. ${now.note}`
@@ -375,10 +410,19 @@
         $('map').addEventListener('pointerleave', () => {
           if (held === null) light(null)
         })
-        $('map').addEventListener('click', e => {
-          const t = e.target.closest('.t')?.dataset.t
+        const hold = t => {
           held = t === undefined || held === Number(t) ? null : Number(t)
           light(held)
+        }
+        $('map').addEventListener('click', e => {
+          hold(e.target.closest('.t')?.dataset.t)
+          if (e.target.dataset?.n) $('say').textContent = e.target.dataset.n
+        })
+        $('list').addEventListener('click', e => {
+          const button = e.target.closest('button')
+          if (!button) return
+          hold(button.dataset.t)
+          document.querySelector('.t.on')?.scrollIntoView({ block: 'center' })
         })
         $('size').addEventListener('input', draw)
         addEventListener('hashchange', () => show(location.hash.slice(1)))

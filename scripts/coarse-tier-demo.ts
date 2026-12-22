@@ -85,20 +85,40 @@ function figure({ file, tab, note }: (typeof FIGURES)[number]) {
       step => isReverse(step) || !onReference.has(forward(step)),
     )
     const steps = all ? track.sequence.map(flip).toReversed() : track.sequence
-    const own = steps
-      .map(forward)
-      .filter(name => !onReference.has(name))
-      .reduce((sum, name) => sum + nodeOf.get(name)!.sequenceLength, 0)
     const [first, last] = [steps[0]!, steps.at(-1)!]
-    if (![first, last].every(step => onReference.has(forward(step)))) {
-      return {
-        kind: 'branch',
-        text: `Joins alleles to each other, ${bp(own)} of sequence`,
-      }
-    }
+    const startsOn = onReference.has(forward(first))
+    const endsOn = onReference.has(forward(last))
+    // a node a tube only meets at its edge is another tube's to count
+    const [startsAt, endsAt] = all
+      ? [track.finalNodeCoverLength, track.firstNodeOffset]
+      : [track.firstNodeOffset, track.finalNodeCoverLength]
+    const lengthOf = (step: string) => nodeOf.get(forward(step))!.sequenceLength
+    const runsFirst = !startsOn && startsAt === (all ? lengthOf(first) : 0)
+    const runsLast = !endsOn && endsAt === (all ? 0 : lengthOf(last))
+    const own = steps
+      .slice(startsOn || runsFirst ? 0 : 1, endsOn || runsLast ? undefined : -1)
+      .filter(step => !onReference.has(forward(step)))
+      .reduce((sum, step) => sum + lengthOf(step), 0)
     const edge = (step: string, end: boolean) => {
       const { start, sequenceLength } = nodeOf.get(forward(step))!
       return end ? start + sequenceLength : start
+    }
+    if (!startsOn || !endsOn) {
+      const through = own > 0 ? ` through ${bp(own)}` : ''
+      const met = startsOn
+        ? edge(first, !isReverse(first))
+        : endsOn
+          ? edge(last, isReverse(last))
+          : undefined
+      return {
+        kind: 'branch',
+        text:
+          met === undefined
+            ? `Joins an allele to another, or to itself${through}`
+            : runsFirst || runsLast
+              ? `Leads from ${at(met)} into ${bp(own)} that goes no further in this graph`
+              : `Joins ${at(met)} to another tube's allele${through}`,
+      }
     }
     const leaves = edge(first, !isReverse(first))
     const lands = edge(last, isReverse(last))
@@ -194,7 +214,7 @@ function figure({ file, tab, note }: (typeof FIGURES)[number]) {
       [count('skip'), 'skip reference'],
       [count('insert'), 'bring sequence'],
       [count('turn'), 'turn around or repeat'],
-      [count('branch'), 'join alleles'],
+      [count('branch'), 'end off the reference'],
     ].filter(([n]) => n !== 0),
     bounds: Object.values(layout.bounds).map(Math.round),
     tubes: kinds.map(({ kind, text }) => [kind, text]),

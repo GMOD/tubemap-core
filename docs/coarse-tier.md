@@ -7,7 +7,7 @@ folds every variant under a size into the reference and writes what is left as a
 coarse tier. The tier states the graph's nodes and links and no walks, so
 `linkTracks` makes the tubes from the links.
 
-![2.5 Mb of GRCh38 chr17 around MAPT, from the human coarse tier: the reference runs straight along the top, and each change of 10 kb or more hangs under it as one tube, an insertion through a node of its own and a deletion as a lane under what it skips, short ones inside long ones](coarse-tier.png)
+![8 Mb of GRCh38 chr17 around MAPT, from the human coarse tier: the reference runs straight along the top and the changes of 10 kb or more hang under it as tubes, an insertion through a node of its own and a deletion as a lane under what it skips, short ones inside long ones](coarse-tier.png)
 
 ```ts
 import { GfaTabixFile } from '@gmod/gfa-tabix'
@@ -65,18 +65,22 @@ const layout = layoutTubeMap(
 - `linkTracks` returns tracks to pass as the reads. Each is `type: 'read'`, so
   draw its curves with `curvePaths(curves, 'read')`, and its `name` is its walk
   as a GFA W line writes one, `>s1>s5>s4`
-- Every link the reference does not take is drawn once, and links that meet end
-  to end are one tube. Where alleles branch, which way in is joined to which way
-  out follows the order of the links. **A tube is not a haplotype**: the tier
-  does not say who carries what
-- A tube runs from the edge of one reference node to the edge of another. It
-  passes the columns it skips in one lane under them, inside any longer skip
+- Its tubes take the ids after the reference's. Pass `{ firstId }` as a fourth
+  argument where other tracks have those
+- Every link the reference does not take is drawn once. A tube follows links
+  until it is back on the reference, so an allele that does not branch is one
+  tube, from the edge of one reference node to the edge of another
+- Where alleles branch, a tube goes the first way the links state and another
+  draws what is left, from the edge of the node they part at. **A tube is not a
+  haplotype**: the tier does not say who carries what
+- A tube passes the columns it skips in one lane under them, inside any longer
+  skip
 - An inversion is two links, into the far end of the stretch and out of the near
   one, and draws as two tubes that turn around at its ends
 - A node that neither the reference nor a chain of links from it reaches is left
   out, as a read that connects to nothing is
-- For a whole chromosome, fold at a larger size:
-  `gfa-to-tabix fold --below 100000` leaves human chr1 with 251 nodes, 118 of
+- For a whole chromosome, fold at a larger size: the human tier above, folded
+  again with `gfa-to-tabix fold --below 100000`, has 251 nodes on chr1, 118 of
   them on the reference
 - `scripts/coarse-tier-demo.ts` draws six regions this way in one HTML page,
   each wrapped into rows, from the graphs in `test/fixtures/coarse-tier`, which
