@@ -127,6 +127,9 @@ const confident = placeTubeMap(topology, {
 
 - `layoutTopology` merges, orders, orients and sizes the nodes under the visible
   tracks and every primary read, and fixes each node's x from placing them all
+- Each node's `members` names the input nodes it draws, left to right, `-`
+  before one drawn against its own strand: `['2', '-3', '4']` where `merge`
+  joined three
 - `placeTubeMap` lays out the haplotypes and the reads its spec and host keep at
   the topology's x positions, so every placement of one topology lines up
 - Read filters never move a node, so a node that only filtered-out reads visit

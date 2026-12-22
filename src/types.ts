@@ -127,6 +127,10 @@ export interface Node extends InputNode {
   predecessors: number[]
   tracks: number[]
   degree: number
+  // The input nodes this one draws, left to right, as a walk over it reads them:
+  // `-` before one drawn against its own strand. More than one where `merge`
+  // joined a chain.
+  members: string[]
   // seq is the input's reverse complement; a merged node carries its first's
   switched?: boolean
   incomingReads: [number, number][]

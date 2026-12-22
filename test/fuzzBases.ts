@@ -4,66 +4,50 @@ import { isTurned, nodeOf, reverseComplement } from './fuzzGraphs.ts'
 
 import type { TubeMapLayout } from '../src/layout.ts'
 import type { InputTrack } from '../src/types.ts'
-import type { FuzzGraph, SequencedNode } from './fuzzGraphs.ts'
+import type { FuzzGraph } from './fuzzGraphs.ts'
 
 interface Cell {
   base: string
   flipped: boolean
 }
 
-interface Fit {
-  node: SequencedNode
-  flipped: boolean
-}
-
-const cellsOfFit = ({ node, flipped }: Fit) =>
-  Array.from({ length: node.seq.length }, (_, i) => ({
-    base: `${node.name}:${flipped ? node.seq.length - 1 - i : i}`,
-    flipped,
-  }))
-
-function cellsFrom(
-  seq: string,
-  at: number,
-  head: string,
-  unused: readonly SequencedNode[],
-): Cell[] | undefined {
-  const fits = unused.flatMap((node): Fit[] => {
-    const turned = reverseComplement(node.seq)
-    return [
-      ...(seq.startsWith(node.seq, at) ? [{ node, flipped: false }] : []),
-      ...(seq.startsWith(turned, at) ? [{ node, flipped: true }] : []),
-    ]
+// The bases under a node, left to right, by the nodes it says it draws
+function cellsOf(
+  members: readonly string[],
+  seqOf: ReadonlyMap<string, string>,
+): Cell[] {
+  return members.flatMap(step => {
+    const flipped = isTurned(step)
+    const name = nodeOf(step)
+    const { length } = seqOf.get(name)!
+    return Array.from({ length }, (_, i) => ({
+      base: `${name}:${flipped ? length - 1 - i : i}`,
+      flipped,
+    }))
   })
-  const own = at === 0 ? fits.filter(fit => fit.node.name === head) : []
-  const fit =
-    own.length === 1 ? own[0] : fits.length === 1 ? fits[0] : undefined
-  const rest =
-    fit &&
-    cellsFrom(
-      seq,
-      at + fit.node.seq.length,
-      head,
-      unused.filter(node => node !== fit.node),
-    )
-  return at >= seq.length
-    ? []
-    : fit && rest
-      ? [...cellsOfFit(fit), ...rest]
-      : undefined
 }
+
+// The sequence of those nodes, each read as it is drawn
+export const drawnSequence = (
+  members: readonly string[],
+  { nodes }: FuzzGraph,
+) =>
+  members
+    .map(step => {
+      const { seq } = nodes.find(({ name }) => name === nodeOf(step))!
+      return isTurned(step) ? reverseComplement(seq) : seq
+    })
+    .join('')
 
 const sorted = (drawn: ReadonlyMap<number, string[]>) =>
   new Map([...drawn].map(([id, marks]) => [id, marks.toSorted()]))
 
-// undefined where a merged node's sequence reads as its members in two ways
 export function basesDrawnOver(layout: TubeMapLayout, graph: FuzzGraph) {
-  const placed = layout.nodes.filter(node => node.order >= 0)
+  const seqOf = new Map(graph.nodes.map(({ name, seq }) => [name, seq]))
   const cells = new Map(
-    placed.flatMap(node => {
-      const read = cellsFrom(node.seq, 0, node.name, graph.nodes)
-      return read ? [[node.name, read] as const] : []
-    }),
+    layout.nodes.flatMap(node => [
+      [node.name, cellsOf(node.members, seqOf)] as const,
+    ]),
   )
   const drawn = new Map<number, string[]>(
     layout.reads.map(read => {
@@ -115,7 +99,7 @@ export function basesDrawnOver(layout: TubeMapLayout, graph: FuzzGraph) {
             .join(',')} ${seq}`,
     )
   }
-  return cells.size === placed.length ? sorted(drawn) : undefined
+  return sorted(drawn)
 }
 
 function basesStatedBy(

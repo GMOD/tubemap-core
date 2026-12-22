@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   flip,
+  forward,
   isBandId,
   layoutTopology,
   layoutTubeMap,
@@ -10,7 +11,7 @@ import {
 } from '../src/layout.ts'
 import { maxOf } from '../src/minMax.ts'
 import { FACET_FIELDS } from '../src/readSpec.ts'
-import { basesDrawnOver, basesStated } from './fuzzBases.ts'
+import { basesDrawnOver, basesStated, drawnSequence } from './fuzzBases.ts'
 import { fuzzGraph } from './fuzzGraphs.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
@@ -259,6 +260,16 @@ describe.each(seeds)('graph %i', seed => {
       }
     })
 
+    it('says of every node which nodes it draws, each drawn once', () => {
+      const drawn = laidOut().nodes.flatMap(node => [node])
+      expect(drawn.map(({ seq }) => seq)).toEqual(
+        drawn.map(({ members }) => drawnSequence(members, graph)),
+      )
+      expect(
+        drawn.flatMap(({ members }) => members.map(forward)).toSorted(),
+      ).toEqual(nodes.map(({ name }) => name).toSorted())
+    })
+
     it('fills every column, left to right, and stacks the nodes of one clear of each other', () => {
       const layout = laidOut()
       const x = [...columns(layout)]
@@ -423,11 +434,9 @@ describe.each(seeds)('graph %i', seed => {
         graph,
       )
       const stated = basesStated(graph)
-      if (drawn) {
-        expect(drawn).toEqual(
-          new Map([...drawn.keys()].map(id => [id, stated.get(id)])),
-        )
-      }
+      expect(drawn).toEqual(
+        new Map([...drawn.keys()].map(id => [id, stated.get(id)])),
+      )
     })
   })
 })

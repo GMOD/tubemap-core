@@ -74,4 +74,4 @@ hprc-chrM.facet-haplotype-sample.panel-42 read: 637 curves, thinnest 0.54, tenth
 micb-kir3dl1.facet-haplotype-sample-banded.panel-1 read: 2 curves, thinnest 1.00, tenth 1.00
 micb-kir3dl1.facet-haplotype-sample-banded.panel-3 read: 18 curves, thinnest 1.00, tenth 1.00
 hprc-chr15-sv.banded-haplotypes-compressed read: 356 curves, thinnest 0.81, tenth 0.92
-hprc-chr16-inversion.banded-haplotypes-compressed read: 17 curves, thinnest 0.86, tenth 0.87
+hprc-chr16-inversion.banded-haplotypes-compressed read: 8 curves, thinnest 0.85, tenth 0.85

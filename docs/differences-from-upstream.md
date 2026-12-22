@@ -192,6 +192,10 @@ headless rendering) are in its
   reversing a read flips mismatch positions around `sequenceLength`, not the
   node's pixel `width` (viewer `72f9e82`)
 - Merging folds a read's reverse visits along their strand (`2c819b7`)
+- Nodes merge again once the orientation vote has turned them, so a chain that
+  the graph states on both strands is one box: an HPRC chr16 inversion goes from
+  55 columns to 8. Upstream merges only before the vote. Each node lists the
+  input nodes it draws as `members`
 - A node the straightening pass turns is marked `switched`, as a node the
   orientation vote turns is, so `switched` says of any node that its `seq` is
   the reverse complement of the input's. Upstream marks only the second

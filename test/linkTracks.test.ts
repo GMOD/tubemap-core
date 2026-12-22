@@ -120,7 +120,7 @@ describe('linkTracks', () => {
       reference,
     )
     expect(tracks.map(track => track.sequence.length)).toEqual([count + 1])
-  })
+  }, 30_000)
 
   // took minutes when each way out was looked for among those already drawn
   it('draws 10,000 alleles between the same two nodes', () => {

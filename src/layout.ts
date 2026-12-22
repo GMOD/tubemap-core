@@ -52,6 +52,7 @@ import type {
   TubeMapSpec,
 } from './spec.ts'
 import type {
+  LayoutState,
   BandMeta,
   Bandings,
   TopologyTrack,
@@ -286,6 +287,16 @@ function placeSubset(
         .layout
 }
 
+// Merges and indexes what is left again, returning how many nodes that is
+function mergeChains(state: LayoutState): number {
+  mergeNodes(state)
+  state.nodeMap = generateNodeMap(state)
+  generateNodeWidth(state)
+  generateTrackIndexSequences(state, state.tracks)
+  generateTrackIndexSequences(state, state.reads)
+  return state.nodes.length
+}
+
 function arrangeTopology(
   inputNodes: readonly InputNode[],
   inputTracks: readonly InputTrack[],
@@ -315,7 +326,9 @@ function arrangeTopology(
   structuredClone(inputNodes).forEach((node, i) => {
     node.seq ??= ''
     node.sequenceLength ??= node.seq.length
-    state.nodes[i + 1] = node as LayoutNode
+    state.nodes[i + 1] = Object.assign(node, {
+      members: [node.name],
+    }) as LayoutNode
   })
   state.tracks = structuredClone(
     inputTracks.filter(
@@ -357,11 +370,7 @@ function arrangeTopology(
     generateNodeSuccessors(state)
     generateNodeOrder(state)
     reverseReversedReads(state)
-    mergeNodes(state)
-    state.nodeMap = generateNodeMap(state)
-    generateNodeWidth(state)
-    generateTrackIndexSequences(state, state.tracks)
-    generateTrackIndexSequences(state, state.reads)
+    mergeChains(state)
   }
 
   generateNodeSuccessors(state)
@@ -374,6 +383,14 @@ function arrangeTopology(
   generateNodeOrder(state)
   reverseReversedReads(state)
   generateTrackIndexSequences(state, state.reads)
+
+  // a chain read on both strands is one once its nodes all face one way
+  const before = state.nodes.length
+  if (state.config.merge && mergeChains(state) < before) {
+    generateNodeSuccessors(state)
+    generateNodeDegree(state)
+    generateNodeOrder(state)
+  }
 
   return {
     spec,

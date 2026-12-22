@@ -30,6 +30,7 @@ export function isForwardIndex(n: number): boolean {
 
 export function turnNode(node: Node): void {
   node.seq = getReverseComplement(node.seq)
+  node.members = node.members.toReversed().map(flip)
   node.switched = node.switched !== true
 }
 

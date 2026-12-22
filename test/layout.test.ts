@@ -316,6 +316,35 @@ describe('layoutTubeMap', () => {
     expect(layout.tracks.map(t => t.sequence)).toContainEqual(['a', '2', '4'])
   })
 
+  // Turned to face left to right, node 3 follows 2 on the one walk over them
+  it('merges a run read on both strands, and says which nodes the box draws', () => {
+    const mixed = ['1', '2', '3', '4', '5'].map((name, i) => ({
+      name,
+      seq: 'ACGTT'.slice(i),
+    }))
+    const walks: InputTrack[] = [
+      { id: 0, sequence: ['1', '5'], sourceTrackID: 0 },
+      { id: 1, sequence: ['1', '2', '-3', '4', '5'], sourceTrackID: 0 },
+    ]
+    const layout = layoutTubeMap(mixed, walks, [], { transform: MERGE })!
+    expect(layout.nodes.flatMap(n => [[n.members, n.seq]])).toEqual([
+      [['1'], 'ACGTT'],
+      [['2', '-3', '4'], 'CGTTAACTT'],
+      [['5'], 'T'],
+    ])
+    expect(layout.maxOrder).toBe(2)
+    // the box takes its first node's name, whichever way it is drawn
+    const backwards = layoutTubeMap(
+      mixed,
+      [{ id: 0, sequence: ['-3', '-2'], sourceTrackID: 0 }],
+      [],
+      { transform: MERGE },
+    )!
+    expect(
+      backwards.nodes.flatMap(n => (n.order >= 0 ? [[n.name, n.members]] : [])),
+    ).toEqual([['3', ['-3', '-2']]])
+  })
+
   it('lays out a graph fetched without sequences, switching and merging nodes', () => {
     const bare = run.map(({ name, seq }) => ({
       name,

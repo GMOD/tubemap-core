@@ -43,6 +43,7 @@ function soleNeighbor(neighbors: Neighbors, index: number): number {
 // two nodes A and B can be merged if all tracks leaving A go directly into B
 // and all tracks entering B come directly from A
 // (plus no inversions involved)
+// The caller has to index the nodes and sequences again.
 export function mergeNodes(state: LayoutState): void {
   const pred = noNeighbors(state.nodes.length)
   const succ = noNeighbors(state.nodes.length)
@@ -134,6 +135,7 @@ export function mergeNodes(state: LayoutState): void {
       start[donor] = node.sequenceLength
       node.sequenceLength += state.nodes[donor]!.sequenceLength
       node.seq += state.nodes[donor]!.seq
+      pushAll(node.members, state.nodes[donor]!.members)
       end[donor] = node.sequenceLength
     }
   })
