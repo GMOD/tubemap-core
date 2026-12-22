@@ -2,6 +2,7 @@
 // under each column for those passing it
 import { groupBy } from './groupBy.ts'
 import { budgeBelow, basicPath } from './lanes.ts'
+import { compareRanks, laneRank, placePassingLanes } from './passingLanes.ts'
 import { compareNodesByOrder } from './state.ts'
 
 import type { LayoutState, MaybeUnplacedNode, MaybeUnset } from './state.ts'
@@ -116,50 +117,7 @@ export function placeReads(state: LayoutState): void {
     }
   })
 
-  // the lanes below each column, for segments that pass it without a node
-  const bottomY = calculateBottomY(state)
-  const lanes = state.reads.flatMap(read =>
-    read.path.flatMap((segment, pathIndex) =>
-      segment.node === null
-        ? [
-            {
-              read,
-              segment,
-              rank: [
-                segment.order,
-                read.sourceTrackID,
-                ...laneRank(read, pathIndex),
-              ],
-            },
-          ]
-        : [],
-    ),
-  )
-  lanes.sort((a, b) => compareRanks(a.rank, b.rank))
-  for (const { read, segment } of lanes) {
-    segment.y = bottomY[segment.order]!
-    bottomY[segment.order]! += read.width
-  }
-}
-
-function compareRanks(a: readonly number[], b: readonly number[]) {
-  const differ = a.findIndex((value, i) => value !== b[i])
-  return differ === -1 || differ >= b.length
-    ? a.length - b.length
-    : a[differ]! - b[differ]!
-}
-
-// A run of lanes ranks by the node at its left end, which the left-to-right
-// sweep has placed: nearest column first, runs turning beside it nested
-function laneRank(read: Track, laneIndex: number) {
-  const step = read.path[laneIndex]!.isForward ? -1 : 1
-  let end = laneIndex
-  while (read.path[end]!.node === null) {
-    end += step
-  }
-  const { order, y } = read.path[end]!
-  const turns = read.path[end - step]!.order === order
-  return [-order, turns ? 1 : 0, turns ? -y! : y!]
+  placePassingLanes(state.reads, calculateBottomY(state))
 }
 
 // A row on a node ranks by the node or lane it meets in the column to its left
