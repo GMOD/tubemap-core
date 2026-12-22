@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":3905.256267999574,"minY":-30,"maxY":697},
+  "bounds": {"minX":8,"maxX":3897.256267999574,"minY":-30,"maxY":697},
   "panels": [
     {"facet":{"field":"read_group","key":"RG1"},"readCount":2,"offsetY":0},
     {"facet":{"field":"read_group","key":"RG2"},"readCount":2,"offsetY":259},

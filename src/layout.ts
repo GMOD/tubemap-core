@@ -59,6 +59,7 @@ import type {
   TopologyTrack,
   TubeMapTopology,
 } from './state.ts'
+import type { Turns } from './turns.ts'
 import type {
   HaplotypeShare,
   ImageBounds,
@@ -214,6 +215,7 @@ type BusiestEdges = Partial<Record<Part, number | undefined>>
 interface Placement {
   layout: TubeMapLayout
   busiest: BusiestEdges
+  turns: Turns
 }
 
 // Each topology's placement of every track and read, which fixed its x and
@@ -284,8 +286,7 @@ function placeSubset(
     tracks.length === topology.tracks.length &&
     reads.length === topology.reads.length
     ? measured.layout
-    : place(topology, tracks, reads, 'topology', bandIdBase, measured?.busiest)
-        .layout
+    : place(topology, tracks, reads, 'topology', bandIdBase, measured).layout
 }
 
 // Merges and indexes what is left again, returning how many nodes that is
@@ -510,15 +511,17 @@ type BandIdBase = Partial<Record<Part, number>>
 // Place copies of the topology's nodes and the given tracks and reads,
 // measuring x from them or taking the topology's. Haplotype bands take ids
 // from BAND_ID_BASE and read bands straight after, unless `bandIdBase`
-// says otherwise. Bands scale to the busier of `busiest` and the edges placed.
+// says otherwise. Bands scale to the busier of the edges placed and those of the
+// placement x was `measured` from.
 function place(
   topology: TubeMapTopology,
   tracks: readonly TopologyTrack[],
   reads: readonly TopologyTrack[],
   x: 'measure' | 'topology',
   bandIdBase: BandIdBase = {},
-  busiest: BusiestEdges = {},
+  measured?: Placement,
 ): Placement {
+  const busiest = measured?.busiest ?? {}
   const state = emptyState(configFrom(topology.spec, topology.host))
   topology.nodes.forEach((node, i) => {
     state.nodes[i] = { ...node } as LayoutNode
@@ -591,6 +594,12 @@ function place(
   placeReads(state)
   state.tracks = state.tracks.concat(state.reads)
   state.turns = placeTurns(state)
+  if (measured !== undefined) {
+    // the lane changes have the room the gaps were measured with
+    const { left, right } = measured.turns
+    state.turns.left = state.turns.left.map((n, i) => Math.min(n, left[i]!))
+    state.turns.right = state.turns.right.map((n, i) => Math.min(n, right[i]!))
+  }
 
   if (x === 'measure') {
     generateNodeXCoords(state)
@@ -611,5 +620,6 @@ function place(
       banded,
     },
     busiest: { tubes: haplotypeBands?.busiest, reads: readBands?.busiest },
+    turns: state.turns,
   }
 }

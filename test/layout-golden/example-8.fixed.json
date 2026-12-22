@@ -52,7 +52,7 @@
     {"xStart":94,"yStart":70,"xEnd":178,"yEnd":76,"id":1,"type":"read"},
     {"xStart":217.5,"yStart":84,"xEnd":301.5,"yEnd":90,"id":1,"type":"read"},
     {"xStart":341,"yStart":70,"xEnd":429,"yEnd":76,"id":1,"type":"read"},
-    {"xStart":74,"yStart":20,"xEnd":445,"yEnd":34,"id":0,"type":"haplotype"}
+    {"xStart":82,"yStart":20,"xEnd":437,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [
     {"xStart":301.5,"yStart":49,"xEnd":342,"yEnd":35,"width":7,"id":1,"type":"read","nodeStart":1,"nodeEnd":2,"orderStart":1,"orderEnd":2,"path":"M 301.5 49 C 305.15 49 305.15 35 338 35 H 342 V 42 H 338 C 308.07 42 308.07 56 301.5 56 Z"},

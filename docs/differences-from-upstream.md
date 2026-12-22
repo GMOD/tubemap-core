@@ -179,6 +179,8 @@ headless rendering) are in its
   lie 14 px apart and columns 28 px, where upstream has 9, 25 and 40. A gap
   takes up to 12 px more where a wide tube changes lanes, so curves draw no
   thinner. An HPRC NEGR1 window goes from 1,833 to 1,205 px tall
+- A haplotype runs 12 px past the node it ends in, where upstream runs 20, so
+  one that ends and one that starts across the least gap do not touch
 - Column gaps grow with the square root of a lane change's rise past 35 px, so
   one long jump no longer sets its whole column's width. The viewer draws
   hprc-chrM 29% narrower as a result (`8be2cec`)

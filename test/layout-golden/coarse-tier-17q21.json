@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":5110.536188637281,"minY":3,"maxY":80},
+  "bounds": {"minX":8,"maxX":5102.536188637281,"minY":3,"maxY":80},
   "maxOrder": 30,
   "trackForRuler": null,
   "coarsened": null,
@@ -80,7 +80,7 @@
     {"xStart":2966.750474351567,"yStart":35,"xEnd":2966.750474351567,"yEnd":41,"id":8,"type":"read"},
     {"xStart":1548.1428571428573,"yStart":73,"xEnd":2035.071428571429,"yEnd":79,"id":16,"type":"read"},
     {"xStart":2083.410951461498,"yStart":35,"xEnd":2083.410951461498,"yEnd":41,"id":16,"type":"read"},
-    {"xStart":0,"yStart":20,"xEnd":5110.536188637281,"yEnd":34,"id":0,"type":"haplotype"},
+    {"xStart":8,"yStart":20,"xEnd":5102.536188637281,"yEnd":34,"id":0,"type":"haplotype"},
     {"xStart":2804.250474351567,"yStart":3,"xEnd":3300.9647600658527,"yEnd":9,"id":9,"type":"read"},
     {"xStart":3334.1790457801385,"yStart":13,"xEnd":3334.1790457801385,"yEnd":19,"id":9,"type":"read"},
     {"xStart":3535.3933314944243,"yStart":3,"xEnd":3653.3933314944243,"yEnd":9,"id":10,"type":"read"},

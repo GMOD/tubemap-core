@@ -2,7 +2,7 @@
 // box around them all
 import { maxOf, minOf } from './minMax.ts'
 import { clampedXCoordinateOfBaseWithinNode } from './nodeX.ts'
-import { NODE_PAD } from './spacing.ts'
+import { END_STUB, NODE_PAD } from './spacing.ts'
 import { SLOT_PX, turnReach } from './turns.ts'
 
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
@@ -38,9 +38,6 @@ function compareTrackByInitialOrdering(trackA: Track, trackB: Track): number {
   return 0
 }
 
-// Tracks enter and leave a node this far outside it horizontally
-const NODE_HORIZONTAL_SLACK = 20
-
 // How far a node's outline and its stroke reach past the node
 const OUTLINE = NODE_PAD + 1
 
@@ -70,10 +67,7 @@ export function getImageDimensions(state: LayoutState): ImageBounds {
   state.nodes.forEach((node: MaybeUnplacedNode) => {
     if (node.x !== undefined) {
       bounds.minX = Math.min(bounds.minX, node.x - OUTLINE)
-      bounds.maxX = Math.max(
-        bounds.maxX,
-        node.x + NODE_HORIZONTAL_SLACK + node.pixelWidth,
-      )
+      bounds.maxX = Math.max(bounds.maxX, node.x + END_STUB + node.pixelWidth)
     }
     if (node.y !== undefined) {
       bounds.minY = Math.min(bounds.minY, node.y - OUTLINE)
@@ -156,7 +150,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       ? exitX({ ...last, isForward: !last.isForward })
       : type === 'read'
         ? readBaseX(state, last, track.finalNodeCoverLength ?? 0)
-        : exitX(last) + (last.isForward ? 20 : -20)
+        : exitX(last) + (last.isForward ? END_STUB : -END_STUB)
 
     const first = path[0]!
     let yStart = first.y!
@@ -165,8 +159,8 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       : type === 'read'
         ? readBaseX(state, first, track.firstNodeOffset ?? 0)
         : first.isForward
-          ? orderStartX[first.order]! - 20
-          : orderEndX[first.order]! + 20
+          ? orderStartX[first.order]! - END_STUB
+          : orderEndX[first.order]! + END_STUB
 
     for (let i = 1; i < path.length; i += 1) {
       const prev = path[i - 1]!

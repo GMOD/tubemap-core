@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":2778.289367914143,"minY":11,"maxY":163},
+  "bounds": {"minX":8,"maxX":2770.289367914143,"minY":11,"maxY":163},
   "maxOrder": 21,
   "trackForRuler": "Track A",
   "coarsened": null,
@@ -46,7 +46,7 @@
     {"id":1,"type":"haplotype","width":15,"reverse":false}
   ],
   "rectangles": [
-    {"xStart":112,"yStart":108,"xEnd":216,"yEnd":114,"id":4,"type":"haplotype"},
+    {"xStart":120,"yStart":108,"xEnd":216,"yEnd":114,"id":4,"type":"haplotype"},
     {"xStart":258.7857142857143,"yStart":126,"xEnd":342.7857142857143,"yEnd":132,"id":4,"type":"haplotype"},
     {"xStart":385.57142857142856,"yStart":108,"xEnd":469.57142857142856,"yEnd":114,"id":4,"type":"haplotype"},
     {"xStart":509.07142857142856,"yStart":122,"xEnd":593.0714285714286,"yEnd":128,"id":4,"type":"haplotype"},
@@ -64,8 +64,8 @@
     {"xStart":2278.4322250570003,"yStart":117,"xEnd":2362.4322250570003,"yEnd":123,"id":4,"type":"haplotype"},
     {"xStart":2414.289367914143,"yStart":150,"xEnd":2498.289367914143,"yEnd":156,"id":4,"type":"haplotype"},
     {"xStart":2541.289367914143,"yStart":136,"xEnd":2625.289367914143,"yEnd":142,"id":4,"type":"haplotype"},
-    {"xStart":2674.289367914143,"yStart":108,"xEnd":2778.289367914143,"yEnd":114,"id":4,"type":"haplotype"},
-    {"xStart":112,"yStart":98,"xEnd":216,"yEnd":107,"id":3,"type":"haplotype"},
+    {"xStart":2674.289367914143,"yStart":108,"xEnd":2770.289367914143,"yEnd":114,"id":4,"type":"haplotype"},
+    {"xStart":120,"yStart":98,"xEnd":216,"yEnd":107,"id":3,"type":"haplotype"},
     {"xStart":258.7857142857143,"yStart":107,"xEnd":342.7857142857143,"yEnd":116,"id":3,"type":"haplotype"},
     {"xStart":385.57142857142856,"yStart":98,"xEnd":963.5714285714286,"yEnd":107,"id":3,"type":"haplotype"},
     {"xStart":1004.5714285714286,"yStart":112,"xEnd":1088.5714285714284,"yEnd":121,"id":3,"type":"haplotype"},
@@ -77,18 +77,18 @@
     {"xStart":2153.4322250570003,"yStart":121,"xEnd":2237.4322250570003,"yEnd":130,"id":3,"type":"haplotype"},
     {"xStart":2278.4322250570003,"yStart":107,"xEnd":2362.4322250570003,"yEnd":116,"id":3,"type":"haplotype"},
     {"xStart":2414.289367914143,"yStart":126,"xEnd":2625.289367914143,"yEnd":135,"id":3,"type":"haplotype"},
-    {"xStart":2674.289367914143,"yStart":98,"xEnd":2778.289367914143,"yEnd":107,"id":3,"type":"haplotype"},
-    {"xStart":0,"yStart":71,"xEnd":1715.5714285714284,"yEnd":97,"id":2,"type":"haplotype"},
+    {"xStart":2674.289367914143,"yStart":98,"xEnd":2770.289367914143,"yEnd":107,"id":3,"type":"haplotype"},
+    {"xStart":8,"yStart":71,"xEnd":1715.5714285714284,"yEnd":97,"id":2,"type":"haplotype"},
     {"xStart":1772.4999999999998,"yStart":90,"xEnd":2098.7857142857138,"yEnd":116,"id":2,"type":"haplotype"},
     {"xStart":2153.4322250570003,"yStart":80,"xEnd":2362.4322250570003,"yEnd":106,"id":2,"type":"haplotype"},
     {"xStart":2414.289367914143,"yStart":85,"xEnd":2498.289367914143,"yEnd":111,"id":2,"type":"haplotype"},
-    {"xStart":2541.289367914143,"yStart":71,"xEnd":2778.289367914143,"yEnd":97,"id":2,"type":"haplotype"},
-    {"xStart":0,"yStart":35,"xEnd":1977.1428571428569,"yEnd":70,"id":0,"type":"haplotype"},
+    {"xStart":2541.289367914143,"yStart":71,"xEnd":2770.289367914143,"yEnd":97,"id":2,"type":"haplotype"},
+    {"xStart":8,"yStart":35,"xEnd":1977.1428571428569,"yEnd":70,"id":0,"type":"haplotype"},
     {"xStart":2014.785714285714,"yStart":44,"xEnd":2362.4322250570003,"yEnd":79,"id":0,"type":"haplotype"},
-    {"xStart":2414.289367914143,"yStart":35,"xEnd":2778.289367914143,"yEnd":70,"id":0,"type":"haplotype"},
-    {"xStart":0,"yStart":20,"xEnd":1337.0714285714284,"yEnd":34,"id":1,"type":"haplotype"},
+    {"xStart":2414.289367914143,"yStart":35,"xEnd":2770.289367914143,"yEnd":70,"id":0,"type":"haplotype"},
+    {"xStart":8,"yStart":20,"xEnd":1337.0714285714284,"yEnd":34,"id":1,"type":"haplotype"},
     {"xStart":1377.5714285714284,"yStart":11,"xEnd":1461.5714285714284,"yEnd":25,"id":1,"type":"haplotype"},
-    {"xStart":1506.5714285714284,"yStart":20,"xEnd":2778.289367914143,"yEnd":34,"id":1,"type":"haplotype"}
+    {"xStart":1506.5714285714284,"yStart":20,"xEnd":2770.289367914143,"yEnd":34,"id":1,"type":"haplotype"}
   ],
   "curves": [
     {"xStart":342.7857142857143,"yStart":126,"xEnd":386.57142857142856,"yEnd":108,"width":7,"id":4,"type":"haplotype","nodeStart":null,"nodeEnd":4,"orderStart":2,"orderEnd":3,"path":"M 342.7857142857143 126 C 362.90421825877877 126 362.90421825877877 108 386.57142857142856 108 V 115 C 366.45292459836406 115 366.45292459836406 133 342.7857142857143 133 Z"},

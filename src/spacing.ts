@@ -18,3 +18,7 @@ export const PASSING_GAP = 2 * NODE_PAD
 export const COLUMN_GAP = 28
 export const WIDE_ROOM = 12
 export const TURN_ROOM = 12
+
+// How far a haplotype runs on past the node it ends in, short of one that ends
+// across the least gap
+export const END_STUB = COLUMN_GAP / 2 - 2

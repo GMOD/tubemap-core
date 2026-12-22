@@ -15,7 +15,7 @@ import { basesDrawnOver, basesStated, drawnSequence } from './fuzzBases.ts'
 import { fuzzGraph } from './fuzzGraphs.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
-import type { LayoutNode, TrackRectangle } from '../src/types.ts'
+import type { LayoutNode, TrackRectangle, TrackType } from '../src/types.ts'
 
 const SEEDS = Number(process.env.FUZZ_SEEDS ?? 20)
 const FIRST_SEED = Number(process.env.FUZZ_FIRST_SEED ?? 1)
@@ -109,16 +109,23 @@ const overlap = (a: TrackRectangle, b: TrackRectangle) =>
     Math.min(a.yEnd, b.yEnd) - Math.max(a.yStart, b.yStart),
   )
 
-function readsDrawnOverEachOther(layout: TubeMapLayout) {
-  const reads = layout.shapes.rectangles.filter(r => r.type === 'read')
-  return reads.flatMap((a, i) =>
-    reads
+function drawnOverEachOther(layout: TubeMapLayout, type: TrackType) {
+  const drawn = layout.shapes.rectangles.filter(r => r.type === type)
+  return drawn.flatMap((a, i) =>
+    drawn
       .slice(i + 1)
       .flatMap(b =>
         a.id !== b.id && overlap(a, b) > 0.5 ? [`${a.id} over ${b.id}`] : [],
       ),
   )
 }
+
+// Lane changes drawn against the way they go
+const curvesDrawnBackwards = ({ shapes }: TubeMapLayout) =>
+  shapes.curves.filter(
+    ({ orderStart, orderEnd, xStart, xEnd }) =>
+      (orderEnd - orderStart) * (xEnd - xStart) < 0,
+  )
 
 // Reads and bands that leave a node by the same side, where both draw on
 function readsOverlappingAtANode(layout: TubeMapLayout) {
@@ -311,6 +318,19 @@ describe.each(seeds)('graph %i', seed => {
       }
     })
 
+    it('draws every lane change the way it goes, in every panel of every facet', () => {
+      expect(curvesDrawnBackwards(laidOut())).toEqual([])
+      for (const { faceted } of panelsBy()) {
+        expect(
+          faceted.panels.flatMap(panel => curvesDrawnBackwards(panel.layout)),
+        ).toEqual([])
+      }
+    })
+
+    it('keeps haplotypes that end in one gap clear of each other', () => {
+      expect(drawnOverEachOther(laidOut(), 'haplotype')).toEqual([])
+    })
+
     it('keeps the haplotypes of a column in lanes of their own', () => {
       const lanes = Map.groupBy(
         laidOut()
@@ -417,13 +437,15 @@ describe.each(seeds)('graph %i', seed => {
   ])('reads under %j', spec => {
     it('gives the reads of a node rows or stretches of their own, in every panel', () => {
       const topology = layoutTopology(nodes, tracks, reads, spec)!
-      expect(readsDrawnOverEachOther(placeTubeMap(topology, spec))).toEqual([])
+      expect(drawnOverEachOther(placeTubeMap(topology, spec), 'read')).toEqual(
+        [],
+      )
       for (const field of FACET_FIELDS) {
         expect(
           placeFacets(topology, {
             facet: { field },
             walks: LIFTED,
-          }).panels.flatMap(panel => readsDrawnOverEachOther(panel.layout)),
+          }).panels.flatMap(panel => drawnOverEachOther(panel.layout, 'read')),
         ).toEqual([])
       }
     })

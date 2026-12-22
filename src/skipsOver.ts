@@ -10,7 +10,8 @@ const endsOf = ({ path }: Track): [Segment, Segment] => [path[0]!, path.at(-1)!]
 
 // The reads that run forward from the last base of one reference node to the
 // first of another, past a column or more and no other node. None where other
-// haplotypes are drawn, which lie on both sides of the reference.
+// haplotypes are drawn, which lie on both sides of the reference, or where the
+// reference loops and has more of itself over either node.
 export function skipsAlongReference({
   tracks,
   reads,
@@ -19,6 +20,16 @@ export function skipsAlongReference({
   const onReference = new Set(
     tracks.length === 1 ? tracks[0]!.path.map(({ node }) => node) : [],
   )
+  const tops = new Map<number, number>()
+  const placed = [
+    ...nodes.filter(({ order }) => order >= 0),
+    ...tracks.flatMap(({ path }) => path),
+  ]
+  for (const { order, y } of placed) {
+    tops.set(order, Math.min(tops.get(order) ?? Infinity, y!))
+  }
+  const isTop = ({ node, order }: Segment) =>
+    onReference.has(node) && nodes[node!]!.y <= tops.get(order)!
   return reads.filter(read => {
     const [first, last] = endsOf(read)
     const passed = read.path.slice(1, -1)
@@ -26,8 +37,8 @@ export function skipsAlongReference({
       passed.length > 0 &&
       passed.every(({ node }) => node === null) &&
       read.path.every(({ isForward }) => isForward) &&
-      onReference.has(first.node) &&
-      onReference.has(last.node) &&
+      isTop(first) &&
+      isTop(last) &&
       (read.firstNodeOffset ?? 0) >= nodes[first.node!]!.sequenceLength &&
       (read.finalNodeCoverLength ?? 0) === 0
     )

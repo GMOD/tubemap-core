@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":4772.611739259875,"minY":8,"maxY":272},
+  "bounds": {"minX":8,"maxX":4764.611739259875,"minY":8,"maxY":272},
   "maxOrder": 43,
   "trackForRuler": "GRCh38#0#chrM",
   "coarsened": null,
@@ -677,7 +677,7 @@
     {"xStart":4148.216846756672,"yStart":49,"xEnd":4684.0789352689735,"yEnd":55,"id":109,"type":"read"},
     {"xStart":4218.050180090005,"yStart":42,"xEnd":4684.0789352689735,"yEnd":48,"id":112,"type":"read"},
     {"xStart":4193.050180090005,"yStart":35,"xEnd":4684.0789352689735,"yEnd":41,"id":113,"type":"read"},
-    {"xStart":0,"yStart":20,"xEnd":4700.0789352689735,"yEnd":34,"id":0,"type":"haplotype"}
+    {"xStart":8,"yStart":20,"xEnd":4692.0789352689735,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [
     {"xStart":2789.8850371676504,"yStart":80,"xEnd":2835.3850371676504,"yEnd":91,"width":7,"id":89,"type":"read","nodeStart":null,"nodeEnd":30,"orderStart":28,"orderEnd":29,"path":"M 2789.8850371676504 80 C 2830.1808496749277 80 2830.1808496749277 91 2835.3850371676504 91 V 98 C 2827.987623111518 98 2827.987623111518 87 2789.8850371676504 87 Z"},

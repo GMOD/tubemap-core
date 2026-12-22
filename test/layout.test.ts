@@ -1292,6 +1292,22 @@ describe('layoutTubeMap', () => {
     })
   })
 
+  it('draws a gap between a haplotype that ends and one that starts across it', () => {
+    const layout = layoutTubeMap(
+      nodes,
+      [['1', '2'], ['1'], ['2']].map((sequence, id) => ({
+        id,
+        sequence,
+        sourceTrackID: 0,
+      })),
+    )!
+    const drawn = (id: number) =>
+      layout.shapes.rectangles.filter(r => r.id === id)
+    const end = maxOf(drawn(1).map(r => r.xEnd))
+    const start = minOf(drawn(2).map(r => r.xStart))
+    expect(start - end).toBeGreaterThan(2)
+  })
+
   it('leaves out a haplotype that steps on no node', () => {
     const none: InputTrack = {
       id: 2,

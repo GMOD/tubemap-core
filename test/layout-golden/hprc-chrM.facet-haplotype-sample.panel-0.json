@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":4772.611739259875,"minY":8,"maxY":84},
+  "bounds": {"minX":8,"maxX":4764.611739259875,"minY":8,"maxY":84},
   "maxOrder": 43,
   "trackForRuler": "GRCh38#0#chrM",
   "coarsened": null,
@@ -73,13 +73,13 @@
     {"id":0,"type":"haplotype","width":15,"reverse":false}
   ],
   "rectangles": [
-    {"xStart":0,"yStart":35,"xEnd":2711.7570785355174,"yEnd":49,"id":1,"type":"haplotype"},
+    {"xStart":8,"yStart":35,"xEnd":2711.7570785355174,"yEnd":49,"id":1,"type":"haplotype"},
     {"xStart":2834.3850371676504,"yStart":35,"xEnd":2935.3850371676504,"yEnd":49,"id":1,"type":"haplotype"},
     {"xStart":3179.0835744949973,"yStart":35,"xEnd":3791.587956839096,"yEnd":49,"id":1,"type":"haplotype"},
     {"xStart":3883.8581703569007,"yStart":44,"xEnd":3965.3395330409894,"yEnd":58,"id":1,"type":"haplotype"},
     {"xStart":4057.0025610423863,"yStart":35,"xEnd":4099.002561042386,"yEnd":49,"id":1,"type":"haplotype"},
-    {"xStart":4188.716846756672,"yStart":35,"xEnd":4700.0789352689735,"yEnd":49,"id":1,"type":"haplotype"},
-    {"xStart":0,"yStart":20,"xEnd":4700.0789352689735,"yEnd":34,"id":0,"type":"haplotype"}
+    {"xStart":4188.716846756672,"yStart":35,"xEnd":4692.0789352689735,"yEnd":49,"id":1,"type":"haplotype"},
+    {"xStart":8,"yStart":20,"xEnd":4692.0789352689735,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [
     {"xStart":2789.8850371676504,"yStart":44,"xEnd":2835.3850371676504,"yEnd":35,"width":15,"id":1,"type":"haplotype","nodeStart":null,"nodeEnd":30,"orderStart":28,"orderEnd":29,"path":"M 2789.8850371676504 44 C 2810.6946112453275 44 2810.6946112453275 35 2835.3850371676504 35 V 50 C 2814.5754630899733 50 2814.5754630899733 59 2789.8850371676504 59 Z"},

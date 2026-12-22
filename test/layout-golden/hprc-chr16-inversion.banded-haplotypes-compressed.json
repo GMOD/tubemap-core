@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":729.8079599099173,"minY":-50,"maxY":272.2157062638844},
+  "bounds": {"minX":8,"maxX":728.8079599099173,"minY":-50,"maxY":272.2157062638844},
   "maxOrder": 7,
   "trackForRuler": "GRCh38#0#chr16",
   "coarsened": {"unit":"haplotype","total":52,"reverse":true},
@@ -41,7 +41,7 @@
     {"xStart":440.3793884813458,"yStart":35,"xEnd":479.09367419563154,"yEnd":81.21570626388439,"id":1000000010,"type":"read"},
     {"xStart":479.09367419563154,"yStart":35,"xEnd":517.8079599099173,"yEnd":81.21570626388439,"id":1000000011,"type":"read"},
     {"xStart":541.8079599099173,"yStart":35,"xEnd":584.8079599099173,"yEnd":81.21570626388439,"id":1000000012,"type":"read"},
-    {"xStart":0,"yStart":20,"xEnd":729.8079599099173,"yEnd":34,"id":0,"type":"haplotype"},
+    {"xStart":8,"yStart":20,"xEnd":721.8079599099173,"yEnd":34,"id":0,"type":"haplotype"},
     {"xStart":584.8079599099173,"yStart":35,"xEnd":627.8079599099173,"yEnd":81.21570626388439,"id":1000000013,"type":"read"}
   ],
   "curves": [

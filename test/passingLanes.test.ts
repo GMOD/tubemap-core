@@ -108,6 +108,34 @@ describe('what is drawn over a lone reference', () => {
     expect(over).toEqual([11])
   })
 
+  // the loop puts b's second visit and c over d, which a skip to d would raise
+  // into c
+  it('is nothing that ends under more of a reference that loops', () => {
+    const looping = layoutTubeMap(
+      ['a', 'b', 'c', 'd'].map(name => ({ name, sequenceLength: 10 })),
+      [
+        { ...reference, sequence: ['a', 'b', 'c', 'b', 'd'] },
+        { ...second, sequence: ['a', 'd'], count: 9 },
+      ],
+      [],
+      { tubes: { stat: 'band' } },
+    )!
+    const byColumn = Map.groupBy(
+      looping.nodes.flatMap(n => [n]),
+      ({ order }) => order,
+    )
+    for (const column of byColumn.values()) {
+      column
+        .toSorted((a, b) => a.y - b.y)
+        .forEach((node, i, sorted) => {
+          const above = sorted[i - 1]
+          expect(node.y).toBeGreaterThanOrEqual(
+            above === undefined ? -Infinity : above.y + above.contentHeight,
+          )
+        })
+    }
+  })
+
   it('lies clear of the nodes it passes and inside those it joins', () => {
     const { path, width } = layout.reads.find(({ id }) => id === 11)!
     const nodeAt = (name: string) => layout.nodes[layout.nodeMap.get(name)!]!

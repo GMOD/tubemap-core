@@ -34,30 +34,57 @@ export function turnReach(slots: number): number {
 
 // The nearest slot to the column for each turn that is outside every turn within
 // its own rows and shares no row with another in it. Turns cross only where
-// their rows overlap and neither holds the other.
+// their rows overlap and neither holds the other. The search goes from the
+// outermost slot in, to the first that holds a turn this one rings.
 function slotsOf(turns: readonly Turn[]): Map<Segment, number> {
-  const placed: { top: number; bottom: number; slot: number }[] = []
+  // the turns of each slot, top to bottom
+  const slots: Turn[][] = []
   const height = ({ top, bottom }: Turn) => bottom - top
   return new Map(
     turns
       .toSorted((a, b) => height(a) - height(b) || a.top - b.top)
-      .map(({ to, top, bottom }) => {
-        let slot = 0
-        const taken = new Set<number>()
-        for (const other of placed) {
-          if (other.top >= top && other.bottom <= bottom) {
-            slot = Math.max(slot, other.slot + 1)
-          } else if (other.top < bottom + CLEAR && top < other.bottom + CLEAR) {
-            taken.add(other.slot)
+      .map(turn => {
+        let nearest = { slot: slots.length, at: 0 }
+        for (let slot = slots.length - 1; slot >= 0; slot -= 1) {
+          const held = slots[slot]!
+          const at = firstToMeet(held, turn)
+          if (!meets(held[at], turn)) {
+            nearest = { slot, at }
+          } else if (rings(turn, held, at)) {
+            break
           }
         }
-        while (taken.has(slot)) {
-          slot += 1
-        }
-        placed.push({ top, bottom, slot })
-        return [to, slot]
+        ;(slots[nearest.slot] ??= []).splice(nearest.at, 0, turn)
+        return [turn.to, nearest.slot]
       }),
   )
+}
+
+// The place in a slot of the first turn that does not end above this one
+function firstToMeet(held: readonly Turn[], { top }: Turn): number {
+  let low = 0
+  let high = held.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (held[middle]!.bottom + CLEAR > top) {
+      high = middle
+    } else {
+      low = middle + 1
+    }
+  }
+  return low
+}
+
+const meets = (other: Turn | undefined, { bottom }: Turn): other is Turn =>
+  other !== undefined && other.top < bottom + CLEAR
+
+function rings(turn: Turn, held: readonly Turn[], from: number): boolean {
+  for (let i = from; meets(held[i], turn); i += 1) {
+    if (held[i]!.top >= turn.top && held[i]!.bottom <= turn.bottom) {
+      return true
+    }
+  }
+  return false
 }
 
 export function placeTurns({ tracks, maxOrder }: LayoutState): Turns {

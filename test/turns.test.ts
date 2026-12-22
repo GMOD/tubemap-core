@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { layoutTubeMap } from '../src/layout.ts'
+import { layoutTopology, layoutTubeMap, placeFacets } from '../src/layout.ts'
 
 import type { TubeMapLayout } from '../src/layout.ts'
 import type { InputNode, InputTrack, TrackRectangle } from '../src/types.ts'
@@ -88,6 +88,32 @@ describe('tubes that turn around', () => {
         ),
       ).toEqual([])
     }
+  })
+
+  // panel S1 needs more room beside b than the whole view, which set the gaps
+  it('leave the lane changes of a panel room to run forward', () => {
+    const names = ['ref', 'S1#0#a', 'S1#0#b', 'S1#0#c', 'S0#0#d']
+    const walks = ['a b', 'a1 a1 b b c', 'a a', 'a1 -b b', '-a b c']
+    const spec = { tubes: { encoding: { strokeWidth: { value: 6 } } } }
+    const topology = layoutTopology(
+      ['a', 'a1', 'b', 'c'].map(node),
+      walks.map((steps, i) => ({ ...walk(i, steps), name: names[i]! })),
+      [],
+      spec,
+    )!
+    const { panels } = placeFacets(topology, {
+      ...spec,
+      facet: { field: 'sample' },
+    })
+    expect(panels).toHaveLength(2)
+    expect(
+      panels
+        .flatMap(({ layout }) => layout.shapes.curves)
+        .filter(
+          ({ orderStart, orderEnd, xStart, xEnd }) =>
+            (orderEnd - orderStart) * (xEnd - xStart) < 0,
+        ),
+    ).toEqual([])
   })
 
   // 1,437 where turns took their room in the order they were drawn

@@ -135,9 +135,10 @@ export function generateNodeWidth(state: LayoutState): void {
     case 'character': {
       // The label draws a base per character from x - 4, in a monospace font
       // whose character width the caller measures. pixelWidth runs from the
-      // first character to the last, so the outline, 9 px wider each side,
-      // holds the whole label, and nodePixelCoordinatesInX's half character
-      // each side puts base i under letter i.
+      // first character to the last, so the outline, NODE_PAD px wider each
+      // side, holds the whole label of characters up to 9 px wide, and
+      // nodePixelCoordinatesInX's half character each side puts base i under
+      // letter i.
       const charWidth = sizing.charWidth
       state.nodes.forEach(node => {
         node.width = node.sequenceLength

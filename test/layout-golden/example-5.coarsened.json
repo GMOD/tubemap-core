@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":0,"maxX":1460.0486637639801,"minY":-102.79869280115048,"maxY":233.39825706820068},
+  "bounds": {"minX":8,"maxX":1452.0486637639801,"minY":-102.79869280115048,"maxY":233.39825706820068},
   "maxOrder": 21,
   "trackForRuler": "Track A",
   "coarsened": {"unit":"haplotype","total":4,"reverse":false},
@@ -103,7 +103,7 @@
     {"xStart":730.3472985696067,"yStart":35,"xEnd":801.5515342773435,"yEnd":84.27431878916948,"id":1000000017,"type":"read"},
     {"xStart":1132.795690844785,"yStart":35,"xEnd":1175.795690844785,"yEnd":71.59956426705017,"id":1000000021,"type":"read"},
     {"xStart":235.28393102257428,"yStart":184.47344732326982,"xEnd":378.4438457601647,"yEnd":221.07301159032,"id":1000000028,"type":"read","reverse":true},
-    {"xStart":0,"yStart":20,"xEnd":1460.0486637639801,"yEnd":34,"id":0,"type":"haplotype"},
+    {"xStart":8,"yStart":20,"xEnd":1452.0486637639801,"yEnd":34,"id":0,"type":"haplotype"},
     {"xStart":56,"yStart":-40,"xEnd":142,"yEnd":19,"id":1000000001,"type":"read"},
     {"xStart":314.15991473759044,"yStart":35,"xEnd":378.4438457601647,"yEnd":84.27431878916948,"id":1000000004,"type":"read"},
     {"xStart":554.9320124904759,"yStart":-102.79869280115048,"xEnd":730.3472985696067,"yEnd":-66.19912853410031,"id":1000000006,"type":"read"},

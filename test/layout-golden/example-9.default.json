@@ -48,7 +48,7 @@
     {"xStart":84,"yStart":63,"xEnd":92,"yEnd":69,"id":5,"type":"read"},
     {"xStart":147.5,"yStart":84,"xEnd":155.5,"yEnd":90,"id":5,"type":"read"},
     {"xStart":195,"yStart":70,"xEnd":207,"yEnd":76,"id":5,"type":"read"},
-    {"xStart":64,"yStart":20,"xEnd":223,"yEnd":34,"id":0,"type":"haplotype"}
+    {"xStart":72,"yStart":20,"xEnd":215,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [
     {"xStart":155.5,"yStart":49,"xEnd":196,"yEnd":35,"width":7,"id":5,"type":"read","nodeStart":1,"nodeEnd":2,"orderStart":1,"orderEnd":2,"path":"M 155.5 49 C 159.15 49 159.15 35 192 35 H 196 V 42 H 192 C 162.39444444444445 42 162.39444444444445 56 155.5 56 Z"},
