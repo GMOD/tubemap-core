@@ -74,7 +74,7 @@ export const SPEC_PARTS: {
 } = {
   transform: {
     description:
-      "The steps run over the graph before layout, in order; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.",
+      "The steps run over the graph before layout, each at most once and in the order `merge`, `unstrand`, as bandage-core runs them; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.",
     keys: {
       type: {
         takes: words(STEP_TYPES),
@@ -106,7 +106,7 @@ export const SPEC_PARTS: {
       },
       'encoding.strokeWidth': {
         takes: 'a tube width, below',
-        default: '`{ "field": "count" }`',
+        default: '`{ "field": "count", "scale": { "type": "log" } }`',
         description: "A haplotype tube's width",
       },
     },
@@ -177,21 +177,26 @@ export const NODE_WIDTHS: readonly VariantDoc<NodeWidth>[] = [
       "Linear with neither end stated: 100 bases a character, as bandage-core's grammar spells a linear width",
   },
   {
-    spec: { scale: { domain: [0, 100], range: [0, 1] } },
+    spec: { field: 'length', scale: { domain: [0, 100], range: [0, 1] } },
     description:
-      'Linear: 100 bases to the px, less a character, and never below 0',
+      'Linear, as a scale beside a stated `field` is where it names no type: 100 bases to the px, less a character, and never below 0',
   },
   { spec: { value: 84 }, description: 'Every node 84 px' },
 ]
 
 export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
   {
-    spec: { field: 'count' },
-    description: `The default, a log scale: sequenceTubeMap's (ln n + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders`,
+    spec: { scale: { type: 'log' } },
+    description: `The default, also \`{}\`: sequenceTubeMap's (ln n + 1) × 4 px, and \`invalid\` px (${TUBE_WIDTH} unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders`,
   },
   {
     spec: { field: 'count', scale: { type: 'log', invalid: 10 } },
     description: 'The log scale, with 10 px for a tube with no count',
+  },
+  {
+    spec: { field: 'count' },
+    description:
+      'Linear, as a stated `field` is where its scale names no type, at its unset ends',
   },
   {
     spec: {
@@ -208,7 +213,7 @@ export const TUBE_WIDTHS: readonly VariantDoc<TubeWidth>[] = [
   { spec: { value: 6 }, description: 'Every tube 6 px, counts unread' },
 ]
 
-export const READ_PREDICATE_RULE = `A predicate is Vega-Lite's field predicate. One or more of ${words(BOUNDS)} bound a number, ${words(READ_NUMBER_FIELDS)}, where a read that states none counts as 0. \`equal\` or \`oneOf\` tests ${words(READ_TEXT_FIELDS)}, where a read that states none is \`null\`, and ${words(READ_FLAG_FIELDS)}, where it is \`false\`.`
+export const READ_PREDICATE_RULE = `A predicate is Vega-Lite's field predicate. One or more of ${words(BOUNDS)} bound a number, ${words(READ_NUMBER_FIELDS)}, where a read that states none counts as 0. \`equal\`, \`oneOf\` or \`noneOf\` tests ${words(READ_TEXT_FIELDS)}, where a read that states none is \`null\`, and ${words(READ_FLAG_FIELDS)}, where it is \`false\`.`
 
 export const READ_PREDICATES: readonly VariantDoc<ReadPredicate>[] = [
   {
@@ -226,6 +231,11 @@ export const READ_PREDICATES: readonly VariantDoc<ReadPredicate>[] = [
   {
     spec: { field: 'read_group', oneOf: ['tumor', 'normal'] },
     description: 'The reads of either read group',
+  },
+  {
+    spec: { field: 'read_group', noneOf: ['normal'] },
+    description:
+      'The reads of every other read group, and those that state none',
   },
   {
     spec: { field: 'sample_name', equal: null },

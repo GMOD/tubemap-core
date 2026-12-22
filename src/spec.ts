@@ -23,17 +23,24 @@ export type Part = 'tubes' | 'reads'
 // A linear scale through zero: `domain[1]` maps to `range[1]`
 export type ZeroAnchored = readonly [0, number]
 
-export interface LinearScale {
-  type: 'linear'
+export interface LinearEnds {
   domain?: ZeroAnchored
   range?: ZeroAnchored
 }
 
-export interface LinearEnds {
-  type?: 'linear'
-  domain: ZeroAnchored
-  range: ZeroAnchored
+export interface LinearScale extends LinearEnds {
+  type: 'linear'
 }
+
+// A width by a value, or by its one field. As in bandage-core's grammar, a
+// channel stating its field is stated whole, its scale linear where it names
+// no type, and one stating neither field nor value is the default, a log
+// scale, with the scale keys it states laid over it.
+export type WidthChannel<Field extends string, Log, Other = never> =
+  | { value: number }
+  | { field?: Field; scale: LinearScale | (Log & { type: 'log' }) | Other }
+  | { field: Field; scale?: LinearEnds }
+  | { scale?: Log & { type?: 'log' } }
 
 // ggplot2's `width` aesthetic: a node is a box as long as its sequence, its
 // scale named as bandage-core's graph grammar names a tube map's. By a log
@@ -42,11 +49,7 @@ export interface LinearEnds {
 // `charWidth`, so a label's letters sit over their bases; by a linear scale,
 // `domain[1]` bases to `range[1]` px (unset, 100 bases a character), a
 // character narrower; by a value, that many px for every node.
-export type NodeWidth =
-  | { field?: 'length'; scale?: { type?: 'log' } }
-  | { field?: 'length'; scale: { type: 'identity' } }
-  | { field?: 'length'; scale: LinearScale | LinearEnds }
-  | { value: number }
+export type NodeWidth = WidthChannel<'length', unknown, { type: 'identity' }>
 
 // A haplotype tube's width. By a value, every tube that wide, counts unread.
 // By `count`, the haplotypes a track stands for, under a log scale,
@@ -55,22 +58,24 @@ export type NodeWidth =
 // placeholders, which count nothing, and every tube draws `invalid`, as
 // sequenceTubeMap draws them. Under a linear scale, `domain[1]` haplotypes to
 // `range[1]` px (unset, 15 px a haplotype), so widths compare as counts.
-export type TubeWidth =
-  | { value: number }
-  | { field?: 'count'; scale?: { type?: 'log'; invalid?: number } }
-  | { field?: 'count'; scale: LinearScale }
+export type TubeWidth = WidthChannel<'count', { invalid?: number }>
 
 type AtLeastOne<T> = { [K in keyof T]: Pick<T, K> & Partial<T> }[keyof T]
 
+// One test of a value against members
+type Membership<T> =
+  | { equal: T; oneOf?: never; noneOf?: never }
+  | { equal?: never; oneOf: readonly T[]; noneOf?: never }
+  | { equal?: never; oneOf?: never; noneOf: readonly T[] }
+
 // A read kept by every predicate draws. Vega-Lite's field predicates: bounds
-// on a number, where an unset value counts as 0, and `equal` or `oneOf` on
-// text, where an unset value is null, or on a flag, where it is false.
+// on a number, where an unset value counts as 0, and `equal`, `oneOf` or
+// jbrowse's `noneOf` on text, where an unset value is null, or on a flag,
+// where it is false.
 export type ReadPredicate =
   | ({ field: ReadNumberField } & AtLeastOne<Record<Bound, number>>)
-  | { field: ReadTextField; equal: string | null }
-  | { field: ReadTextField; oneOf: readonly (string | null)[] }
-  | { field: ReadFlagField; equal: boolean }
-  | { field: ReadFlagField; oneOf: readonly boolean[] }
+  | ({ field: ReadTextField } & Membership<string | null>)
+  | ({ field: ReadFlagField } & Membership<boolean>)
 
 // A lifted walk, as bandage-core's grammar names one; liftedWalkNames resolves
 // the name
@@ -87,7 +92,7 @@ export interface LiftedWalk {
 export interface TubeMapSpec {
   // where an editor finds a JSON Schema for the spec; carried, unread here
   $schema?: string | undefined
-  // run in order; unset is none
+  // each at most once, in STEP_TYPES' order; unset is none
   transform?: readonly TubeMapStep[] | undefined
   nodes?:
     | { encoding?: { width?: NodeWidth | undefined } | undefined }

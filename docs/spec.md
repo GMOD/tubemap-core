@@ -90,7 +90,7 @@ The keys beside the parts.
 
 ### `transform`
 
-The steps run over the graph before layout, in order; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.
+The steps run over the graph before layout, each at most once and in the order `merge`, `unstrand`, as bandage-core runs them; unset runs none. A fold of small variants is graph-fold's, which a host runs on the graph before it reaches this layout, so it is no step here.
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ The haplotypes. Banded haplotypes leave the reference its own lane, as wide as o
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
 | `tubes.stat` | `identity`, `band` | `identity` | One tube per haplotype, or every haplotype but the reference as bands, one per edge |
-| `tubes.encoding.strokeWidth` | a tube width, below | `{ "field": "count" }` | A haplotype tube's width |
+| `tubes.encoding.strokeWidth` | a tube width, below | `{ "field": "count", "scale": { "type": "log" } }` | A haplotype tube's width |
 
 ### `reads`
 
@@ -141,31 +141,32 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 
 ### Node widths
 
-`nodes.encoding.width` takes one of these; each but the `value` may also state `field: "length"`, the only field. A linear scale states `type: "linear"`, both `domain` and `range`, or all three, and an end left out beside the type keeps its default.
+`nodes.encoding.width` takes one of these; each but the `value` may also state `field: "length"`, the only field. A channel that states its field is linear where its scale names no type, as in bandage-core's grammar, and one that states neither field nor value is the default with the scale keys it states laid over it. `domain` and `range` belong to a linear scale, and an end left out keeps its default.
 
 | Value | Draws |
 | --- | --- |
 | `{"scale":{"type":"log"}}` | The default, also `{}`: log2 of the length, in characters, as bandage-core's grammar draws a tube map |
 | `{"scale":{"type":"identity"}}` | A base per character, at the host's `charWidth`, so a label's letters sit over their bases, as sequenceTubeMap draws |
 | `{"scale":{"type":"linear"}}` | Linear with neither end stated: 100 bases a character, as bandage-core's grammar spells a linear width |
-| `{"scale":{"domain":[0,100],"range":[0,1]}}` | Linear: 100 bases to the px, less a character, and never below 0 |
+| `{"field":"length","scale":{"domain":[0,100],"range":[0,1]}}` | Linear, as a scale beside a stated `field` is where it names no type: 100 bases to the px, less a character, and never below 0 |
 | `{"value":84}` | Every node 84 px |
 
 ### Tube widths
 
-`tubes.encoding.strokeWidth` takes one of these; each but the `value` may leave out `field: "count"`, the only field, and `{}` is the default. `domain` and `range` belong to a linear scale, and `invalid` to a log one.
+`tubes.encoding.strokeWidth` takes one of these; each but the `value` may also state `field: "count"`, the only field, which reads as a node width's does. `domain` and `range` belong to a linear scale, and `invalid` to a log one.
 
 | Value | Draws |
 | --- | --- |
-| `{"field":"count"}` | The default, a log scale: sequenceTubeMap's (ln n + 1) × 4 px, and `invalid` px (15 unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders |
+| `{"scale":{"type":"log"}}` | The default, also `{}`: sequenceTubeMap's (ln n + 1) × 4 px, and `invalid` px (15 unset) for a tube with no count, and for every tube when each has a count and none is above 1, vg's placeholders |
 | `{"field":"count","scale":{"type":"log","invalid":10}}` | The log scale, with 10 px for a tube with no count |
+| `{"field":"count"}` | Linear, as a stated `field` is where its scale names no type, at its unset ends |
 | `{"field":"count","scale":{"type":"linear","domain":[0,1],"range":[0,15]}}` | Linear: `domain[1]` haplotypes to `range[1]` px, unset 15 px a haplotype, so widths compare as counts |
 | `{"scale":{"type":"linear"}}` | A scale stated alone is by `count`: here linear at its unset ends |
 | `{"value":6}` | Every tube 6 px, counts unread |
 
 ### Read predicates
 
-`reads.filter` takes a list of these. A predicate is Vega-Lite's field predicate. One or more of `gte`, `gt`, `lte`, `lt` bound a number, `mapping_quality`, `score`, where a read that states none counts as 0. `equal` or `oneOf` tests `read_group`, `sample_name`, `name`, where a read that states none is `null`, and `is_reverse`, where it is `false`.
+`reads.filter` takes a list of these. A predicate is Vega-Lite's field predicate. One or more of `gte`, `gt`, `lte`, `lt` bound a number, `mapping_quality`, `score`, where a read that states none counts as 0. `equal`, `oneOf` or `noneOf` tests `read_group`, `sample_name`, `name`, where a read that states none is `null`, and `is_reverse`, where it is `false`.
 
 | Value | Keeps |
 | --- | --- |
@@ -173,6 +174,7 @@ One panel per value of a field, stacked by `placeFacets`, each at the topology's
 | `{"field":"mapping_quality","gt":0,"lt":60}` | Those above 0 and below 60: every bound stated holds |
 | `{"field":"is_reverse","equal":false}` | The reads on the forward strand |
 | `{"field":"read_group","oneOf":["tumor","normal"]}` | The reads of either read group |
+| `{"field":"read_group","noneOf":["normal"]}` | The reads of every other read group, and those that state none |
 | `{"field":"sample_name","equal":null}` | The reads that state no sample |
 <!-- prettier-ignore-end -->
 <!-- end generated: spec -->
@@ -188,17 +190,17 @@ states the words below. Each row was read by both readers.
 
 The words the two share, with one meaning:
 
-| Spec                                                                                               | Here  | bandage-core | What it says                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------- | ----- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{"transform":[{"type":"merge"},{"type":"unstrand"}]}`                                             | reads | reads        | Chains of nodes with no branch between are merged, and strand is dropped. bandage-core refuses the steps in another order, and here the order stated changes nothing     |
-| `{"nodes":{"encoding":{"width":{"scale":{"type":"linear"}}}}}`                                     | reads | reads        | A node's length along the map, on a `log`, `identity` or `linear` scale, the linear one 100 bases a character                                                            |
-| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","range":[0,6]}}}}}` | reads | reads        | A tube's width by the walks it stands for, on a `log` or `linear` scale; a scale stated alone is by `count`. Unset, the scale is `log` here and `linear` in bandage-core |
-| `{"tubes":{"encoding":{"strokeWidth":{"value":6}}}}`                                               | reads | reads        | Every tube 6 px                                                                                                                                                          |
-| `{"tubes":{"stat":"identity"}}`                                                                    | reads | reads        | A tube per walk, the default                                                                                                                                             |
-| `{"walks":[{"name":"HG002#1"}]}`                                                                   | reads | reads        | The lifted walks, each by its name or the start of its PanSN name                                                                                                        |
-| `{"facet":{"field":"walk"}}`                                                                       | reads | reads        | A panel per lifted walk                                                                                                                                                  |
-| `{"facet":{"field":"sample"}}`                                                                     | reads | reads        | A panel per sample                                                                                                                                                       |
-| `{"$schema":"https://example.org/tube-map-spec.schema.json"}`                                      | reads | reads        | The URL of a JSON Schema for an editor, which each reader carries and does not read                                                                                      |
+| Spec                                                                                               | Here  | bandage-core | What it says                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------- | ----- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"transform":[{"type":"merge"},{"type":"unstrand"}]}`                                             | reads | reads        | Chains of nodes with no branch between are merged, and strand is dropped. Each runs at most once, in this order                                                                                                                        |
+| `{"nodes":{"encoding":{"width":{"scale":{"type":"linear"}}}}}`                                     | reads | reads        | A node's length along the map, on a `log`, `identity` or `linear` scale, the linear one 100 bases a character                                                                                                                          |
+| `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","range":[0,6]}}}}}` | reads | reads        | A tube's width by the walks it stands for, on a `log` or `linear` scale; a scale stated alone is by `count`, and a stated `field` whose scale names no type is linear. A channel left unset is `log` here and `linear` in bandage-core |
+| `{"tubes":{"encoding":{"strokeWidth":{"value":6}}}}`                                               | reads | reads        | Every tube 6 px                                                                                                                                                                                                                        |
+| `{"tubes":{"stat":"identity"}}`                                                                    | reads | reads        | A tube per walk, the default                                                                                                                                                                                                           |
+| `{"walks":[{"name":"HG002#1"}]}`                                                                   | reads | reads        | The lifted walks, each by its name or the start of its PanSN name                                                                                                                                                                      |
+| `{"facet":{"field":"walk"}}`                                                                       | reads | reads        | A panel per lifted walk                                                                                                                                                                                                                |
+| `{"facet":{"field":"sample"}}`                                                                     | reads | reads        | A panel per sample                                                                                                                                                                                                                     |
+| `{"$schema":"https://example.org/tube-map-spec.schema.json"}`                                      | reads | reads        | The URL of a JSON Schema for an editor, which each reader carries and does not read                                                                                                                                                    |
 
 The words that are this layout's own:
 
@@ -210,7 +212,7 @@ The words that are this layout's own:
 | `{"facet":{"field":"sample_name"}}`                                                                 | reads | refused      | A panel per read sample                                    |
 | `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"log","invalid":10}}}}}`      | reads | refused      | The px of a tube with no count                             |
 | `{"tubes":{"encoding":{"strokeWidth":{"field":"count","scale":{"type":"linear","domain":[0,2]}}}}}` | reads | refused      | The haplotypes a linear scale's `range` end stands for     |
-| `{"nodes":{"encoding":{"width":{"scale":{"domain":[0,100],"range":[0,1]}}}}}`                       | reads | refused      | The bases and px a linear node width's ends state          |
+| `{"nodes":{"encoding":{"width":{"scale":{"type":"linear","domain":[0,100],"range":[0,1]}}}}}`       | reads | refused      | The bases and px a linear node width's ends state          |
 | `{"nodes":{"encoding":{"width":{"value":84}}}}`                                                     | reads | refused      | Every node 84 px                                           |
 
 bandage-core's words this layout refuses, the first two with a hint and the rest

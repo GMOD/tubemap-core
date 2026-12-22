@@ -1,14 +1,12 @@
 import { isNumber, shown } from './values.ts'
 
 import type {
-  NodeWidth,
   PlacementHost,
   ReadFacet,
   ReadPredicate,
   TopologyHost,
   TubeMapSpec,
   TubeMapStep,
-  TubeWidth,
 } from './layout.ts'
 
 export const STEP_TYPES = [
@@ -57,7 +55,6 @@ type KeyOf<T> = T extends unknown ? keyof T : never
 type Keyed<T> = Record<KeyOf<T>, Check>
 type Part<K extends keyof TubeMapSpec> = NonNullable<TubeMapSpec[K]>
 type ByValue = { value: number }
-type Scale<W> = W extends { scale?: infer S } ? NonNullable<S> : never
 
 const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -185,59 +182,46 @@ const stating =
     enough(keys.filter(key => value[key] !== undefined).length) ||
     refuse(problems, path, `takes ${wants}`)
 
-const statesValue = (width: Plain) => width.value !== undefined
-
 const byValue = shape({ value: pixels } satisfies Keyed<ByValue>, {
   named: 'a width by value',
 })
 
-const nodeScaleType = oneOf(NODE_WIDTH_SCALES)
-
-const nodeLinearScale = (required: readonly string[]) =>
-  shape(
-    { type: nodeScaleType, domain, range } satisfies Keyed<Scale<NodeWidth>>,
-    { required },
+// A width by its field, `rest` the keys and name of a scale that is not
+// linear, which one stating its field and no type is
+function widthChannel(
+  field: Check,
+  types: readonly string[],
+  rest: { keys: Readonly<Record<string, Check>>; named: string },
+) {
+  const type = oneOf(types)
+  const linear = shape({ type, domain, range }, { named: 'a linear scale' })
+  const scaleWhere = (isLinear: (scale: Plain) => boolean) =>
+    where(isLinear, linear, shape({ type, ...rest.keys }, rest))
+  const typed = scaleWhere(scale => scale.type === 'linear')
+  const whole = scaleWhere(scale => (scale.type ?? 'linear') === 'linear')
+  return where(
+    width => width.value !== undefined,
+    byValue,
+    where(
+      width => width.field !== undefined,
+      shape({ field, scale: whole }),
+      shape({ field, scale: typed }),
+    ),
   )
+}
 
-const nodeScale = where(
-  scale => scale.type === 'linear',
-  nodeLinearScale([]),
-  where(
-    scale =>
-      scale.type === undefined &&
-      (scale.domain !== undefined || scale.range !== undefined),
-    nodeLinearScale(['domain', 'range']),
-    shape({ type: nodeScaleType }, { named: 'a log or identity scale' }),
-  ),
-)
+const nodeWidth = widthChannel(oneOf(['length']), NODE_WIDTH_SCALES, {
+  keys: {},
+  named: 'a log or identity scale',
+})
 
-const nodeWidth = where(
-  statesValue,
-  byValue,
-  shape({
-    field: oneOf(['length']),
-    scale: nodeScale,
-  } satisfies Keyed<Exclude<NodeWidth, ByValue>>),
-)
-
-const tubeScaleType = oneOf(TUBE_WIDTH_SCALES)
-
-const tubeScale = where(
-  scale => scale.type === 'linear',
-  shape({ type: tubeScaleType, domain, range }, { named: 'a linear scale' }),
-  shape({ type: tubeScaleType, invalid: pixels }, { named: 'a log scale' }),
-)
-
-const tubeWidth = where(
-  statesValue,
-  byValue,
-  shape({
-    field: oneOf(['count'], {
-      frequency:
-        'the field is count since 6.0, as the track field it reads is, which was freq',
-    }),
-    scale: tubeScale,
-  } satisfies Keyed<Exclude<TubeWidth, ByValue>>),
+const tubeWidth = widthChannel(
+  oneOf(['count'], {
+    frequency:
+      'the field is count since 6.0, as the track field it reads is, which was freq',
+  }),
+  TUBE_WIDTH_SCALES,
+  { keys: { invalid: pixels }, named: 'a log scale' },
 )
 
 const step = shape(
@@ -249,9 +233,28 @@ const step = shape(
   { required: ['type'] },
 )
 
+const steps = both(list(step), (value, path, problems) => {
+  const places = (isList(value) ? value : []).map(entry =>
+    STEP_TYPES.findIndex(type => isPlain(entry) && type === entry.type),
+  )
+  return places
+    .map(
+      (place, i) =>
+        i === 0 ||
+        place === -1 ||
+        place > places[i - 1]! ||
+        refuse(
+          problems,
+          `${path}[${i}]`,
+          `runs once, in the order ${STEP_TYPES.join(', ')}`,
+        ),
+    )
+    .every(Boolean)
+})
+
 const predicateField = oneOf(READ_FILTER_FIELDS)
 
-const MEMBERSHIPS = ['equal', 'oneOf']
+const MEMBERSHIPS = ['equal', 'oneOf', 'noneOf'] as const
 
 const bounded = both(
   shape(
@@ -264,10 +267,19 @@ const bounded = both(
 const among = (member: Check, named: string) =>
   both(
     shape(
-      { field: predicateField, equal: member, oneOf: list(member) },
+      {
+        field: predicateField,
+        equal: member,
+        oneOf: list(member),
+        noneOf: list(member),
+      },
       { named },
     ),
-    stating(MEMBERSHIPS, 'equal or oneOf, one of them', stated => stated === 1),
+    stating(
+      MEMBERSHIPS,
+      `one of ${MEMBERSHIPS.join(', ')}`,
+      stated => stated === 1,
+    ),
   )
 
 const untested: Check = () => true
@@ -293,6 +305,7 @@ const predicate = where(
           lt: untested,
           equal: untested,
           oneOf: untested,
+          noneOf: untested,
         } satisfies Keyed<ReadPredicate>,
         { required: ['field'] },
       ),
@@ -302,7 +315,7 @@ const predicate = where(
 
 const spec = shape({
   $schema: text,
-  transform: list(step),
+  transform: steps,
   nodes: shape({
     encoding: shape({ width: nodeWidth } satisfies Keyed<
       Part<'nodes'>['encoding']

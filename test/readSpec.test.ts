@@ -253,7 +253,7 @@ describe('a misspelt key or value is named at its path', () => {
     ],
     [
       nodeWidth({ scale: { domain: [0, 100] } }),
-      'nodes.encoding.width.scale.range is required',
+      'nodes.encoding.width.scale.domain is no key here: a log or identity scale takes type',
     ],
     [
       nodeWidth({ value: 84, scale: { type: 'log' } }),
@@ -264,8 +264,20 @@ describe('a misspelt key or value is named at its path', () => {
       'tubes.encoding.strokeWidth.scale.type takes one of "log", "linear", not "sqrt"',
     ],
     [
-      tubeWidth({ field: 'count', scale: { domain: [0, 1] } }),
+      tubeWidth({ scale: { domain: [0, 1] } }),
       'tubes.encoding.strokeWidth.scale.domain is no key here: a log scale takes type, invalid',
+    ],
+    [
+      tubeWidth({ field: 'count', scale: { invalid: 9 } }),
+      'tubes.encoding.strokeWidth.scale.invalid is no key here: a linear scale takes type, domain, range',
+    ],
+    [
+      { transform: [{ type: 'unstrand' }, { type: 'merge' }] },
+      'transform[1] runs once, in the order merge, unstrand',
+    ],
+    [
+      { transform: [{ type: 'merge' }, { type: 'merge' }] },
+      'transform[1] runs once, in the order merge, unstrand',
     ],
     [
       tubeWidth({ field: 'count', scale: { type: 'linear', invalid: 9 } }),
@@ -318,11 +330,11 @@ describe('a read predicate that tests nothing is refused', () => {
     ],
     [
       { field: 'read_group' },
-      'reads.filter[0] takes equal or oneOf, one of them',
+      'reads.filter[0] takes one of equal, oneOf, noneOf',
     ],
     [
       { field: 'read_group', equal: 'g1', oneOf: ['g2'] },
-      'reads.filter[0] takes equal or oneOf, one of them',
+      'reads.filter[0] takes one of equal, oneOf, noneOf',
     ],
     [
       { field: 'mapping_quality', equal: 60 },
@@ -331,13 +343,13 @@ describe('a read predicate that tests nothing is refused', () => {
     ],
     [
       { field: 'read_group', gte: 5 },
-      'reads.filter[0].gte is no key here: a predicate on text takes field, equal, oneOf',
-      'reads.filter[0] takes equal or oneOf, one of them',
+      'reads.filter[0].gte is no key here: a predicate on text takes field, equal, oneOf, noneOf',
+      'reads.filter[0] takes one of equal, oneOf, noneOf',
     ],
     [
       { field: 'is_reverse', lt: 1 },
-      'reads.filter[0].lt is no key here: a predicate on true or false takes field, equal, oneOf',
-      'reads.filter[0] takes equal or oneOf, one of them',
+      'reads.filter[0].lt is no key here: a predicate on true or false takes field, equal, oneOf, noneOf',
+      'reads.filter[0] takes one of equal, oneOf, noneOf',
     ],
     [
       { field: 'mapping_quality', gte: '20' },
@@ -388,6 +400,28 @@ describe('a read predicate that tests nothing is refused', () => {
   })
 })
 
+describe('a member stated undefined is unset, in the layout as in the reader', () => {
+  it('sizes nodes and tubes by the scale beside an undefined value', () => {
+    const unset = { value: undefined, scale: { type: 'log' } }
+    const spec = {
+      nodes: { encoding: { width: unset } },
+      tubes: { encoding: { strokeWidth: unset } },
+    }
+    expect(problemsOf(spec)).toEqual([])
+    expect(laidOut(tubeMapSpecOf(spec))).toEqual(laidOut())
+  })
+
+  it('keeps the reads a predicate lists beside an undefined equal', () => {
+    const spec = filter({
+      field: 'read_group',
+      equal: undefined,
+      oneOf: ['g1'],
+    })
+    expect(problemsOf(spec)).toEqual([])
+    expect(laidOut(tubeMapSpecOf(spec))).toEqual(laidOut())
+  })
+})
+
 describe('a number that is no size is refused', () => {
   it.each([
     [
@@ -403,7 +437,7 @@ describe('a number that is no size is refused', () => {
       'tubes.encoding.strokeWidth.value takes a number of 0 or more, not Infinity',
     ],
     [
-      tubeWidth({ field: 'count', scale: { invalid: '10' } }),
+      tubeWidth({ scale: { invalid: '10' } }),
       'tubes.encoding.strokeWidth.scale.invalid takes a number of 0 or more, not "10"',
     ],
     [
@@ -429,15 +463,15 @@ describe('a number that is no size is refused', () => {
       'nodes.encoding.width.value takes a number of 0 or more, not "84"',
     ],
     [
-      nodeWidth({ scale: { domain: [0, 0], range: [0, 1] } }),
+      nodeWidth({ field: 'length', scale: { domain: [0, 0] } }),
       'nodes.encoding.width.scale.domain takes 0 then a number above 0, not [0,0]',
     ],
     [
-      nodeWidth({ scale: { domain: [0, 100, 200], range: [0, 1] } }),
+      nodeWidth({ field: 'length', scale: { domain: [0, 100, 200] } }),
       'nodes.encoding.width.scale.domain takes 0 then a number above 0, not [0,100,200]',
     ],
     [
-      nodeWidth({ scale: { domain: 100, range: [0, 1] } }),
+      nodeWidth({ scale: { type: 'linear', domain: 100 } }),
       'nodes.encoding.width.scale.domain takes 0 then a number above 0, not 100',
     ],
   ])('%j', (spec, problem) => {
@@ -446,7 +480,7 @@ describe('a number that is no size is refused', () => {
 
   it.each([
     tubesAs({ value: 0 }),
-    tubesAs({ field: 'count', scale: { invalid: 0 } }),
+    tubesAs({ scale: { invalid: 0 } }),
     tubesAs({ field: 'count', scale: { type: 'linear', range: [0, 0] } }),
     nodesAs({ value: 0 }),
   ])('lays out the zero size %j', spec => {
@@ -512,6 +546,18 @@ describe('a tube width that states only its scale', () => {
     )
     expect(linear).not.toEqual(laidOut())
     expect(log).not.toEqual(laidOut())
+  })
+
+  it('is linear where the channel states its field and the scale no type, as in bandage-core', () => {
+    expect(laidOut(tubesAs({ field: 'count' }))).toEqual(
+      laidOut(tubesAs({ scale: { type: 'linear' } })),
+    )
+    expect(
+      laidOut(tubesAs({ field: 'count', scale: { range: [0, 6] } })),
+    ).toEqual(laidOut(tubesAs({ scale: { type: 'linear', range: [0, 6] } })))
+    expect(laidOut(nodesAs({ field: 'length' }))).toEqual(
+      laidOut(nodesAs({ scale: { type: 'linear' } })),
+    )
   })
 
   it('is the default where it states nothing', () => {

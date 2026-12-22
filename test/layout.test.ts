@@ -350,7 +350,7 @@ describe('layoutTubeMap', () => {
     for (const width of [
       { scale: { type: 'identity' } },
       { scale: { type: 'log' } },
-      { scale: { domain: [0, 100], range: [0, 1] } },
+      { field: 'length', scale: { domain: [0, 100], range: [0, 1] } },
       { value: 84 },
     ] satisfies NodeWidth[]) {
       const layout = layoutTubeMap(bare, walks, [], {
@@ -633,7 +633,7 @@ describe('layoutTubeMap', () => {
       tracks[1]!,
     ]
     for (const width of [
-      { scale: { domain: [0, 100 / 8.401], range: [0, 1] } },
+      { scale: { type: 'linear', domain: [0, 100 / 8.401], range: [0, 1] } },
       { scale: { type: 'log' } },
     ] satisfies NodeWidth[]) {
       const layout = layoutTubeMap(withEmpty, throughEmpty, [], {
@@ -1870,6 +1870,18 @@ describe('layoutTubeMap', () => {
           'reverse',
           'unmapped',
         ])
+        expect(kept({ field: 'read_group', noneOf: ['g1'] })).toEqual([
+          'high',
+          'mid',
+          'reverse',
+          'unmapped',
+        ])
+        expect(kept({ field: 'read_group', noneOf: ['g1', null] })).toEqual([
+          'mid',
+        ])
+        expect(kept({ field: 'is_reverse', noneOf: [true] })).toEqual(
+          kept({ field: 'is_reverse', equal: false }),
+        )
         expect(kept({ field: 'sample_name', equal: null })).toHaveLength(4)
         expect(kept({ field: 'name', equal: 'mid' })).toEqual(['mid'])
       })
@@ -2531,7 +2543,7 @@ describe('layoutTubeMap', () => {
           underLog({
             stat: 'band',
             encoding: {
-              strokeWidth: { field: 'count', scale: { invalid: 9 } },
+              strokeWidth: { scale: { invalid: 9 } },
             },
           }),
         ).toBe(9)

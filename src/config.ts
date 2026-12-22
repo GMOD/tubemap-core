@@ -5,12 +5,12 @@ import { LETTERED_NODE_PAD, NODE_PAD, spacingAround } from './spacing.ts'
 import type { Stat } from './readSpec.ts'
 import type { Spacing } from './spacing.ts'
 import type {
+  LinearEnds,
   NodeWidth,
   Part,
   TopologyHost,
   TopologySpec,
   TubeWidth,
-  ZeroAnchored,
 } from './spec.ts'
 
 // sequenceTubeMap's character width. Nodes by a log or linear scale or a
@@ -42,46 +42,46 @@ export const TUBE_WIDTH = 15
 
 export const LINEAR_BASES_PER_CHARACTER = 100
 
-interface NodeWidthScale {
-  type?: 'log' | 'identity' | 'linear'
-  domain?: ZeroAnchored
-  range?: ZeroAnchored
+// A width channel of either part, its members told apart by the scale's type
+interface AnyWidth {
+  value?: number
+  field?: string
+  scale?: LinearEnds & {
+    type?: 'log' | 'identity' | 'linear'
+    invalid?: number
+  }
 }
 
-function scaledNodeSizing(
-  { type, domain, range }: NodeWidthScale,
-  charWidth: number,
-): NodeSizing {
-  return type === 'linear' ||
-    (type === undefined && (domain !== undefined || range !== undefined))
-    ? {
-        by: 'linear',
-        basesPerPixel:
-          (domain ?? [0, LINEAR_BASES_PER_CHARACTER])[1] /
-          (range ?? [0, DEFAULT_CHAR_WIDTH])[1],
-      }
-    : type === 'identity'
-      ? { by: 'character', charWidth }
-      : { by: 'log' }
-}
+const scaleTypeOf = ({ field, scale }: AnyWidth) =>
+  scale?.type ?? (field === undefined ? 'log' : 'linear')
 
-function nodeSizing(width: NodeWidth, charWidth: number): NodeSizing {
-  return 'value' in width
+function nodeSizing(width: AnyWidth, charWidth: number): NodeSizing {
+  const type = scaleTypeOf(width)
+  const { domain, range } = width.scale ?? {}
+  return width.value !== undefined
     ? { by: 'value', px: width.value }
-    : scaledNodeSizing(width.scale ?? {}, charWidth)
+    : type === 'linear'
+      ? {
+          by: 'linear',
+          basesPerPixel:
+            (domain?.[1] ?? LINEAR_BASES_PER_CHARACTER) /
+            (range?.[1] ?? DEFAULT_CHAR_WIDTH),
+        }
+      : type === 'identity'
+        ? { by: 'character', charWidth }
+        : { by: 'log' }
 }
 
-function tubeSizing(width: TubeWidth): TubeSizing {
-  if ('value' in width) {
-    return { by: 'value', px: width.value }
-  }
-  const scale = width.scale
-  if (scale?.type === 'linear') {
-    const domain = scale.domain ?? [0, 1]
-    const range = scale.range ?? [0, TUBE_WIDTH]
-    return { by: 'linear', pxPerHaplotype: range[1] / domain[1] }
-  }
-  return { by: 'log', invalid: scale?.invalid ?? TUBE_WIDTH }
+function tubeSizing(width: AnyWidth): TubeSizing {
+  const { domain, range, invalid } = width.scale ?? {}
+  return width.value !== undefined
+    ? { by: 'value', px: width.value }
+    : scaleTypeOf(width) === 'linear'
+      ? {
+          by: 'linear',
+          pxPerHaplotype: (range?.[1] ?? TUBE_WIDTH) / (domain?.[1] ?? 1),
+        }
+      : { by: 'log', invalid: invalid ?? TUBE_WIDTH }
 }
 
 export function configFrom(
@@ -89,10 +89,9 @@ export function configFrom(
   host: TopologyHost,
 ): LayoutConfig {
   const steps = spec.transform ?? []
-  const nodeWidth = nodeSizing(
-    spec.nodes?.encoding?.width ?? {},
-    host.charWidth ?? DEFAULT_CHAR_WIDTH,
-  )
+  const node: NodeWidth = spec.nodes?.encoding?.width ?? {}
+  const tube: TubeWidth = spec.tubes?.encoding?.strokeWidth ?? {}
+  const nodeWidth = nodeSizing(node, host.charWidth ?? DEFAULT_CHAR_WIDTH)
   return {
     merge: steps.some(step => step.type === 'merge'),
     unstrand: steps.some(step => step.type === 'unstrand'),
@@ -102,9 +101,7 @@ export function configFrom(
       reads: spec.reads?.stat ?? 'identity',
     },
     nodeWidth,
-    tubeWidth: tubeSizing(
-      spec.tubes?.encoding?.strokeWidth ?? { field: 'count' },
-    ),
+    tubeWidth: tubeSizing(tube),
     spacing: spacingAround(
       nodeWidth.by === 'character' ? LETTERED_NODE_PAD : NODE_PAD,
     ),

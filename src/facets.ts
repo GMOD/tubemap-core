@@ -1,12 +1,18 @@
 // Which haplotypes and reads a panel or a read filter keeps
 import { groupBy } from './groupBy.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
-import { BOUNDS, tubeMapHostOf, tubeMapSpecOf } from './readSpec.ts'
+import {
+  BOUNDS,
+  READ_NUMBER_FIELDS,
+  tubeMapHostOf,
+  tubeMapSpecOf,
+} from './readSpec.ts'
 
 import type {
   Bound,
   ReadFacetField,
   ReadFlagField,
+  ReadNumberField,
   ReadTextField,
 } from './readSpec.ts'
 import type {
@@ -49,18 +55,26 @@ const stated = (read: TopologyTrack, field: ReadTextField | ReadFlagField) =>
 const holds = (values: readonly (string | boolean | null)[], value: unknown) =>
   values.some(member => member === value)
 
+const isOnNumber = (
+  predicate: ReadPredicate,
+): predicate is Extract<ReadPredicate, { field: ReadNumberField }> =>
+  READ_NUMBER_FIELDS.some(field => field === predicate.field)
+
 function meets(read: TopologyTrack, predicate: ReadPredicate) {
-  return 'equal' in predicate
-    ? stated(read, predicate.field) === predicate.equal
-    : 'oneOf' in predicate
-      ? holds(predicate.oneOf, stated(read, predicate.field))
-      : BOUNDS.every(bound => {
-          const limit = predicate[bound]
-          return (
-            limit === undefined ||
-            WITHIN[bound](read[predicate.field] ?? 0, limit)
-          )
-        })
+  if (isOnNumber(predicate)) {
+    const value = read[predicate.field] ?? 0
+    return BOUNDS.every(bound => {
+      const limit = predicate[bound]
+      return limit === undefined || WITHIN[bound](value, limit)
+    })
+  }
+  const { field, equal, oneOf, noneOf } = predicate
+  const value = stated(read, field)
+  return oneOf
+    ? holds(oneOf, value)
+    : noneOf
+      ? !holds(noneOf, value)
+      : value === equal
 }
 
 export function selectReads(
