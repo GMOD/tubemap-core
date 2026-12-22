@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { layoutTubeMap } from '../src/layout.ts'
 
 import type { TubeMapLayout } from '../src/layout.ts'
+import type { TubeMapSpec } from '../src/spec.ts'
 import type { InputNode, InputTrack } from '../src/types.ts'
 
 const node = (name: string): InputNode => ({ name, sequenceLength: 10 })
@@ -15,8 +16,8 @@ const walk = (id: number, steps: string, count?: number): InputTrack => ({
   sequence: steps.split(' '),
   ...(count === undefined ? {} : { count }),
 })
-const layoutOf = (nodes: string, tracks: InputTrack[]) =>
-  layoutTubeMap(nodes.split(' ').map(node), tracks)!
+const layoutOf = (nodes: string, tracks: InputTrack[], spec?: TubeMapSpec) =>
+  layoutTubeMap(nodes.split(' ').map(node), tracks, [], spec)!
 
 const pathOf = (layout: TubeMapLayout, id: number) =>
   layout.tracks.find(track => track.id === id)!.path
@@ -70,6 +71,34 @@ describe('the order of the tubes', () => {
     ])
     const starts = [0, 1, 2].map(id => pathOf(layout, id)[0]!.y!)
     expect(starts).toEqual(starts.toSorted((a, b) => a - b))
+  })
+
+  // walk 1 visits t twice over, and no tube is drawn from c to the second visit
+  it('counts only the steps it draws as crossing', () => {
+    const layout = layoutOf('a b s c r t', [
+      walk(0, 'a b c r'),
+      walk(1, 'a s c t t'),
+      walk(2, 'a s r'),
+      walk(3, 'b c t'),
+    ])
+    expect(crossings(layout)).toBeLessThan(3)
+  })
+
+  it('orders tubes of a fraction of a px as it does wide ones', () => {
+    const orderAt = (value: number) => {
+      const layout = layoutOf(
+        'a b s t c u d v',
+        [
+          walk(0, 'a b c d'),
+          walk(1, 't c'),
+          walk(2, 'a t u v'),
+          walk(3, 'a d'),
+        ],
+        { tubes: { encoding: { strokeWidth: { value } } } },
+      )
+      return [0, 1, 2, 3].map(id => pathOf(layout, id).map(({ lane }) => lane))
+    }
+    expect(orderAt(0.7)).toEqual(orderAt(10))
   })
 
   // 2,210 when tubes started in input order and followed the column before

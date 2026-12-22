@@ -149,10 +149,10 @@ function placeColumn(
     const top = y
     const pulls: Pull[] = []
     let referencePull: number | undefined
-    for (const { track, segment, left } of block.tubes) {
+    for (const { track, segment, joined } of block.tubes) {
       segment.y = y
-      if (left !== undefined) {
-        const by = left.y! - y
+      if (joined !== undefined) {
+        const by = joined.y! - y
         pulls.push({ by, weight: track.width })
         if (track === reference) {
           referencePull = by
@@ -202,14 +202,18 @@ export function generateLaneAssignment(state: LayoutState): void {
   state.columns = Array.from({ length: state.maxOrder + 1 }, () => [])
   const byNode = new Map<number, LaneBlock>()
   for (const track of state.tracks) {
-    track.path = basicPath(state, track)
-    track.path.forEach((segment, i) => {
+    const path = basicPath(state, track)
+    track.path = path
+    path.forEach((segment, i) => {
       const { node, order } = segment
+      const left = segmentBeside(path, i, 'left')
       const tube: TubeSegment = {
         track,
         segment,
-        left: segmentBeside(track.path, i, 'left'),
-        right: segmentBeside(track.path, i, 'right'),
+        left,
+        right: segmentBeside(path, i, 'right'),
+        joined: left === path[i - 1] || left === path[i + 1] ? left : undefined,
+        turned: path[i - 1]?.order === order ? path[i - 1] : undefined,
       }
       const block = node === null ? undefined : byNode.get(node)
       if (block !== undefined) {

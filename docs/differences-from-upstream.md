@@ -152,15 +152,17 @@ headless rendering) are in its
   haplotypes given in no order cross in a tangle at the first bubble: 2,210
   crossings among the 91 walks from MICB to KIR3DL1, which draw with 32. The
   columns are swept from the right and the left in turn while tubes cross less
-  for it, a wide tube counting for more
+  for it, a wide tube counting for more and a tube turning across another for
+  half. The reference is ordered as any other haplotype is, so it can start
+  below others, where upstream starts the first track on top
 - Each node, and each tube passing in a gap, keeps the height its own tubes had
   in the column before, where it has room. Upstream moves a whole column by one
   shift, so a tube passing a tall bubble steps with every column of it. Of
   shifts that cost the same, the one that keeps the reference straight is taken
 - A read or band that passes columns without a node passes them all at one
-  height, inside any longer one over it. Upstream puts it under the nodes of
-  each column in turn, so a long deletion steps up and down with every column it
-  skips
+  height, inside any longer one of its source over it. Upstream puts it under
+  the nodes of each column in turn, so a long deletion steps up and down with
+  every column it skips
 - Column gaps grow with the square root of a lane change's rise past 35 px, so
   one long jump no longer sets its whole column's width. The viewer draws
   hprc-chrM 29% narrower as a result (`8be2cec`)

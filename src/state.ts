@@ -60,13 +60,18 @@ export interface TubeMapTopology {
   trackForRuler: string | undefined
 }
 
-// One haplotype's segment in a column, with the segment it comes from in the
-// column to its left and the one it goes to in the column to its right
+// One haplotype's segment in a column, with the segments beside it on its path in
+// the columns to its left and right, or its nearest visits there. `joined` is the
+// left one where a step of the path, which is drawn, runs between the two, and
+// `turned` the segment before it on the path where the tube turns around between
+// them, both being in this column.
 export interface TubeSegment {
   track: Track
   segment: Segment
   left: Segment | undefined
   right: Segment | undefined
+  joined: Segment | undefined
+  turned: Segment | undefined
 }
 
 // The segments of one column that visit one node, or a single segment passing

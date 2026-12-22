@@ -2,6 +2,8 @@
 // together, so a column is a stack of blocks: the tubes of one node, or one tube
 // passing or turning in a gap. Columns are ordered by barycenter sweeps, as
 // layered graph drawing orders its layers.
+import { maxOf } from './minMax.ts'
+
 import type { LaneBlock, LayoutState, TubeSegment } from './state.ts'
 import type { Segment } from './types.ts'
 
@@ -41,13 +43,6 @@ function numberLanes(column: readonly LaneBlock[]) {
   }
 }
 
-function sortBy<T>(items: readonly T[], key: (item: T) => number): T[] {
-  return items
-    .map(item => ({ item, key: key(item) }))
-    .sort((a, b) => a.key - b.key)
-    .map(({ item }) => item)
-}
-
 // Orders a column by the lanes of the column on one side: each block by the
 // mean lane its tubes have there, a wide tube counting for more, and each tube
 // of a block by its own. `lone` ranks a tube that is not in that column.
@@ -57,41 +52,82 @@ function orderColumn(
   lone: (tube: TubeSegment) => number,
 ): LaneBlock[] {
   const lane = (tube: TubeSegment) => tube[side]?.lane ?? lone(tube)
-  const weight = ({ track }: TubeSegment) => track.width || 1
-  const sum = (tubes: readonly TubeSegment[], of: (t: TubeSegment) => number) =>
-    tubes.reduce((total, tube) => total + of(tube), 0)
-  const ordered = sortBy(
-    column,
-    ({ tubes }) => sum(tubes, t => lane(t) * weight(t)) / sum(tubes, weight),
-  ).map(({ node, tubes }) => ({ node, tubes: sortBy(tubes, lane) }))
+  const ordered = column
+    .map(({ node, tubes }) => {
+      let lanes = 0
+      let weights = 0
+      for (const tube of tubes) {
+        const weight = tube.track.width || 1
+        lanes += lane(tube) * weight
+        weights += weight
+      }
+      return {
+        // to a billionth of a lane, as sums of fractional widths round apart
+        // means that are the same
+        mean: Math.round((lanes / weights) * 1e9),
+        block: { node, tubes: tubes.toSorted((a, b) => lane(a) - lane(b)) },
+      }
+    })
+    .sort((a, b) => a.mean - b.mean)
+    .map(({ block }) => block)
   numberLanes(ordered)
   return ordered
 }
 
-// How much tubes cross between the columns: for each pair that swaps over in one
-// gap, the px² they cross in, their widths multiplied
+// The px² a column's turns cross other tubes in: for each, its width by those of
+// the tubes between its two ends
+function turnedArea(column: readonly LaneBlock[]): number {
+  const turning = column.flatMap(({ tubes }) =>
+    tubes.filter(({ turned }) => turned !== undefined),
+  )
+  if (turning.length === 0) {
+    return 0
+  }
+  // the px of tubes over each lane
+  const over = [0]
+  for (const { tubes } of column) {
+    for (const { track } of tubes) {
+      over.push(over.at(-1)! + track.width)
+    }
+  }
+  let area = 0
+  for (const { segment, turned, track } of turning) {
+    const upper = Math.min(segment.lane!, turned!.lane!)
+    const lower = Math.max(segment.lane!, turned!.lane!)
+    area += track.width * (over[lower]! - over[upper + 1]!)
+  }
+  return area
+}
+
+// How much tubes cross: for each pair that swaps over in the gap between two
+// columns, the px² they cross in, their widths multiplied, and half of it where
+// a tube turns across another, as a crossing at a right angle is easy to follow
 function crossedArea(columns: readonly (readonly LaneBlock[])[]): number {
+  const lanes = maxOf(
+    columns.map(column =>
+      column.reduce((sum, { tubes }) => sum + tubes.length, 0),
+    ),
+  )
+  // a Fenwick tree of the widths met so far in a column, by the lane each came
+  // from, the last lane first
+  const widths = new Float64Array(lanes + 1)
   let area = 0
   for (const column of columns) {
-    const steps = column.flatMap(({ tubes }) =>
-      tubes.flatMap(({ left, track }) =>
-        left === undefined ? [] : [{ from: left.lane!, width: track.width }],
-      ),
-    )
-    // a Fenwick tree of the widths met so far, by the lane each came from
-    const widths = new Float64Array(
-      steps.reduce((most, { from }) => Math.max(most, from), 0) + 2,
-    )
-    let met = 0
-    for (const { from, width } of steps) {
-      let above = 0
-      for (let i = from + 1; i > 0; i -= i & -i) {
-        above += widths[i]!
-      }
-      area += width * (met - above)
-      met += width
-      for (let i = from + 1; i < widths.length; i += i & -i) {
-        widths[i]! += width
+    area += turnedArea(column) / 2
+    widths.fill(0)
+    for (const { tubes } of column) {
+      for (const { joined, track } of tubes) {
+        if (joined !== undefined) {
+          const place = lanes - joined.lane!
+          let crossed = 0
+          for (let i = place - 1; i > 0; i -= i & -i) {
+            crossed += widths[i]!
+          }
+          area += track.width * crossed
+          for (let i = place; i <= lanes; i += i & -i) {
+            widths[i]! += track.width
+          }
+        }
       }
     }
   }
@@ -116,7 +152,8 @@ export function orderLanes(state: LayoutState): void {
       const swept = sweep.map(column => orderColumn(column, side, ownLane))
       columns = side === 'left' ? swept : swept.toReversed()
       const area = crossedArea(columns)
-      if (area < best.area) {
+      // less by more than the rounding of a sum of fractional widths
+      if (area < best.area * (1 - 1e-9)) {
         best = { columns, area }
       }
     }
