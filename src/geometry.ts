@@ -145,7 +145,7 @@ export function curvePaths(
     .flat()
 }
 
-// The outline that path data from curvePaths, nodeOutlinePath or a corner
+// The outline that path data from curvePaths, nodeOutlinePath or a turn
 // traces, as points, for a renderer that fills polygons rather than paths.
 // Each Bézier becomes `steps` straight pieces; the closing Z adds no point.
 export function flattenPath(d: string, steps = 16): [number, number][] {

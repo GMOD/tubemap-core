@@ -13,7 +13,6 @@
     {"xStart":4,"yStart":20,"xEnd":2271,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [],
-  "corners": [],
-  "verticalRectangles": [],
+  "turns": [],
   "bands": []
 }

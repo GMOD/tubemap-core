@@ -17,7 +17,7 @@ const nodes: InputNode[] = [
 const tracks: InputTrack[] = [
   { id: 0, name: 'ref', sequence: ['1', '2', '4'], sourceTrackID: 0 },
   { id: 1, name: 'alt', sequence: ['1', '-3', '4'], sourceTrackID: 0 },
-  // turns back through 1, which draws corners
+  // turns back through 1, which draws turns
   { id: 2, name: 'inv', sequence: ['1', '2', '-1'], sourceTrackID: 0 },
 ]
 
@@ -50,14 +50,14 @@ describe('flattenPath', () => {
     ])
   })
 
-  it('flattens every curve, corner and node outline a layout makes', () => {
+  it('flattens every curve, turn and node outline a layout makes', () => {
     const layout = layoutTubeMap(nodes, tracks)!
     const paths = [
       ...curvePaths(layout.shapes.curves, 'haplotype').map(c => c.path!),
-      ...layout.shapes.corners.map(c => c.path),
+      ...layout.shapes.turns.map(c => c.path),
     ]
     layout.nodes.forEach(node => paths.push(nodeOutlinePath(node)))
-    expect(layout.shapes.corners.length).toBeGreaterThan(0)
+    expect(layout.shapes.turns.length).toBeGreaterThan(0)
     for (const d of paths) {
       const points = flattenPath(d)
       expect(points.length).toBeGreaterThan(2)

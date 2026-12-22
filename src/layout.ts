@@ -146,8 +146,9 @@ export interface ColorableTrack {
 export interface TubeMapLayout {
   /**
    * What to draw: `rectangles` (straight tube segments), `curves` (tubes
-   * changing lane between nodes), `corners` and `verticalRectangles`
-   * (inversions). Each shape has coordinates and its track's `id`
+   * changing lane between nodes) and `turns` (tubes turning around beside a
+   * node, as an inversion does). Each shape has coordinates and its track's
+   * `id`
    */
   shapes: TrackShapes
   /**

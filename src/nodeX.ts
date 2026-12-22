@@ -1,9 +1,7 @@
 // Each node's width, its x, and the x of a base within it
 import { DEFAULT_CHAR_WIDTH } from './config.ts'
-import { maxOf } from './minMax.ts'
-import { TURN_ROOM } from './spacing.ts'
 import { compareNodesByOrder } from './state.ts'
-import { turnReach } from './turns.ts'
+import { turnsRoom } from './turns.ts'
 
 import type { LayoutState } from './state.ts'
 import type { Node } from './types.ts'
@@ -60,15 +58,13 @@ function extraGaps({ tracks, turns, maxOrder, config }: LayoutState): number[] {
       }
     })
   }
-  return rises.map((rise, i) => {
-    const slots = [turns.left[i]!, turns.right[i - 1] ?? 0]
-    return (
+  const { wideRoom, columnGap } = config.spacing
+  return rises.map(
+    (rise, i) =>
       riseExtra(rise) +
-      Math.min(widest[i]! / 2, config.spacing.wideRoom) +
-      slots.reduce((sum, count) => sum + turnReach(count), 0) +
-      (maxOf(slots) > 0 ? TURN_ROOM : 0)
-    )
-  })
+      Math.min(widest[i]! / 2, wideRoom) +
+      turnsRoom(turns.left[i]!, turns.right[i - 1] ?? 0, columnGap),
+  )
 }
 
 // returns the x coordinate (in pixels) of (the left side) of the given base

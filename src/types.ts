@@ -46,8 +46,14 @@ export interface TrackCurve {
   path?: string
 }
 
-export interface TrackCorner {
+// A tube turning around beside a node, all of it. xStart is where it leaves the
+// node's column, xEnd how far it reaches from there, to the left or right.
+export interface TrackTurn {
   path: string
+  xStart: number
+  yStart: number
+  xEnd: number
+  yEnd: number
   id: number
   name?: string | undefined
   type?: TrackType | undefined
@@ -150,9 +156,7 @@ export interface LayoutNode extends Node {
 export interface TrackShapes {
   rectangles: TrackRectangle[]
   curves: TrackCurve[]
-  corners: TrackCorner[]
-  // drawn separately so they don't overlap the horizontal rectangles
-  verticalRectangles: TrackRectangle[]
+  turns: TrackTurn[]
 }
 
 // The extent of the drawn content, in layout coordinates.

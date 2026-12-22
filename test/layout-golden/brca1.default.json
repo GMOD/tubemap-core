@@ -322,7 +322,6 @@
     {"xStart":826,"yStart":231,"xEnd":876.7857142857143,"yEnd":249,"width":7,"id":68,"type":"read","nodeStart":1,"nodeEnd":null,"orderStart":0,"orderEnd":1,"path":"M 826 231 C 836.8826530612245 231 836.8826530612245 249 876.7857142857143 249 V 256 C 833.980612244898 256 833.980612244898 238 826 238 Z"},
     {"xStart":826,"yStart":238,"xEnd":876.7857142857143,"yEnd":256,"width":7,"id":69,"type":"read","nodeStart":1,"nodeEnd":null,"orderStart":0,"orderEnd":1,"path":"M 826 238 C 833.980612244898 238 833.980612244898 256 876.7857142857143 256 V 263 C 831.0785714285714 263 831.0785714285714 245 826 245 Z"}
   ],
-  "corners": [],
-  "verticalRectangles": [],
+  "turns": [],
   "bands": []
 }

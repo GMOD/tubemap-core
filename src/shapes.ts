@@ -1,8 +1,8 @@
-// What to draw: each track's path as rectangles, curves and turnarounds, and the
+// What to draw: each track's path as rectangles, curves and turns, and the
 // box around them all
 import { maxOf, minOf } from './minMax.ts'
 import { clampedXCoordinateOfBaseWithinNode } from './nodeX.ts'
-import { SLOT_PX, turnReach } from './turns.ts'
+import { TURN_RADIUS, TURN_START, turnReach } from './turns.ts'
 
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
 import type { ImageBounds, Segment, Track } from './types.ts'
@@ -37,9 +37,7 @@ function compareTrackByInitialOrdering(trackA: Track, trackB: Track): number {
   return 0
 }
 
-// The box around every node outline and track shape. A turnaround's corners
-// reach as far out as its vertical rectangles draw, a px past their xEnd, so
-// the rectangles and curves stand in for them.
+// The box around every node outline and track shape
 export function getImageDimensions(state: LayoutState): ImageBounds {
   const bounds: ImageBounds = {
     minX: Infinity,
@@ -51,16 +49,12 @@ export function getImageDimensions(state: LayoutState): ImageBounds {
   const { nodePad, endStub } = state.config.spacing
   // how far a node's outline and its stroke reach past the node
   const outline = nodePad + 1
-  const { rectangles, verticalRectangles, curves } = state.shapes
-  for (const shapes of [rectangles, verticalRectangles, curves]) {
+  const { rectangles, turns, curves } = state.shapes
+  for (const shapes of [rectangles, turns, curves]) {
     for (const { xStart, xEnd } of shapes) {
       bounds.minX = Math.min(bounds.minX, xStart, xEnd)
       bounds.maxX = Math.max(bounds.maxX, xStart, xEnd)
     }
-  }
-
-  for (const { xEnd } of verticalRectangles) {
-    bounds.maxX = Math.max(bounds.maxX, xEnd + 1)
   }
 
   state.nodes.forEach((node: MaybeUnplacedNode) => {
@@ -215,7 +209,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
           { x: xEnd, edge: exitX(prev) },
           yStart,
           yEnd,
-          state.turns.slots.get(seg)!,
+          state.turns.offsets.get(seg)!,
         )
         xStart = xEnd
       }
@@ -228,75 +222,64 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
   })
 }
 
-const MIN_BEND_WIDTH = 7
+// How far along each side of its box a cubic that draws a quarter of an ellipse
+// has its control points
+const ARC = 0.5523
 
-// Emit the vertical rectangles + rounded corners for a track turning around at
-// one end of an order slot. The two directions are mirror images of each other:
-// a forward-to-reverse turn bulges out to the right of the node and a
-// reverse-to-forward turn to the left. `dir` is +1 for right, -1 for left.
+// Emit a track turning around at one end of an order slot, as one path: out of
+// the column along one row, down and back along the other. Turns that ring each
+// other bend about one centre, so they run round together, and each is as wide
+// all the way as its track. `dir` is +1 for a forward-to-reverse turn, right of
+// the column, and -1 for a reverse-to-forward one, left of it.
 function generateTurnaround(
   state: LayoutState,
-  { width: trackWidth, id: trackID, name: trackName, type }: Track,
+  { width, id, name, type }: Track,
   dir: 1 | -1,
   // where the track turns, at most 4 px past the node's edge, which spaces
   // the turns there
   { x, edge }: { x: number; edge: number },
   yStart: number,
   yEnd: number,
-  slot: number,
+  offset: number,
 ): void {
-  // The turn's apex, and the outward direction from it.
-  const apex = edge + dir * (SLOT_PX * slot + 5)
-  const radius = MIN_BEND_WIDTH
-  const stem = Math.min(MIN_BEND_WIDTH, trackWidth)
-  const yTop = Math.min(yStart, yEnd)
-  const yBottom = Math.max(yStart, yEnd)
-  // The incoming/outgoing stubs run from where the track turns out to the apex. The
-  // one-pixel asymmetry between the two directions is carried over verbatim
-  // from the original pair of functions.
-  const stubNear = dir === 1 ? x : apex - 1
-  const stubFar = dir === 1 ? apex : x
-
-  const horizontal = (segTop: number): void => {
-    state.shapes.verticalRectangles.push({
-      xStart: stubNear,
-      yStart: segTop,
-      xEnd: stubFar,
-      yEnd: segTop + trackWidth - 1,
-      id: trackID,
-      name: trackName,
-      type,
-    })
+  const apex = edge + dir * TURN_START
+  const top = Math.min(yStart, yEnd)
+  const bottom = Math.max(yStart, yEnd)
+  // One edge of the turn, from the apex on the row at y0 round to it on the row
+  // at y1. Rows too close for the bend's radius make it an ellipse.
+  const round = (radius: number, y0: number, y1: number) => {
+    const out = apex + dir * radius
+    const height = Math.min(radius, Math.abs(y1 - y0) / 2)
+    const down = Math.sign(y1 - y0) * height
+    const controlX = apex + dir * radius * ARC
+    const turnEnd = (1 - ARC) * down
+    return [
+      ` C ${controlX} ${y0} ${out} ${y0 + turnEnd} ${out} ${y0 + down}`,
+      ` V ${y1 - down}`,
+      ` C ${out} ${y1 - turnEnd} ${controlX} ${y1} ${apex} ${y1}`,
+    ].join('')
   }
-  // elongate the incoming and outgoing rectangles a bit past the node
-  horizontal(yStart)
-  state.shapes.verticalRectangles.push({
-    xStart: dir === 1 ? apex + radius : apex - radius - stem,
-    yStart: yTop + trackWidth + radius - 1,
-    xEnd: dir === 1 ? apex + radius + stem - 1 : apex - radius - 1,
-    yEnd: yBottom - radius + 1,
-    id: trackID,
-    name: trackName,
+  const inner = offset + TURN_RADIUS
+  // a px over the rectangle on each row, so no seam shows between them
+  const from = dir === 1 ? x : x + 1
+  state.shapes.turns.push({
+    path: [
+      `M ${from} ${top}`,
+      ` H ${apex}`,
+      round(inner + width, top, bottom + width),
+      ` H ${from}`,
+      ` V ${bottom}`,
+      ` H ${apex}`,
+      round(inner, bottom, top + width),
+      ` H ${from}`,
+      ' Z',
+    ].join(''),
+    xStart: from,
+    yStart: top,
+    xEnd: apex + dir * (inner + width),
+    yEnd: bottom + width,
+    id,
+    name,
     type,
   })
-  horizontal(yEnd)
-
-  const inner = apex + dir * radius
-  const outer = apex + dir * (radius + stem)
-
-  // bottom 90 degree bend
-  let d = `M ${apex} ${yBottom}`
-  d += ` Q ${inner} ${yBottom} ${inner} ${yBottom - radius}`
-  d += ` H ${outer}`
-  d += ` Q ${outer} ${yBottom + trackWidth} ${apex} ${yBottom + trackWidth}`
-  d += ' Z '
-  state.shapes.corners.push({ path: d, id: trackID, name: trackName, type })
-
-  // top 90 degree bend
-  d = `M ${apex} ${yTop}`
-  d += ` Q ${outer} ${yTop} ${outer} ${yTop + trackWidth + radius}`
-  d += ` H ${inner}`
-  d += ` Q ${inner} ${yTop + trackWidth} ${apex} ${yTop + trackWidth}`
-  d += ' Z '
-  state.shapes.corners.push({ path: d, id: trackID, name: trackName, type })
 }

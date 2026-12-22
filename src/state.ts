@@ -79,8 +79,7 @@ function emptyTrackShapes(): TrackShapes {
   return {
     rectangles: [],
     curves: [],
-    corners: [],
-    verticalRectangles: [],
+    turns: [],
   }
 }
 
@@ -119,7 +118,7 @@ export function emptyState(config: LayoutConfig): LayoutState {
     nodesPerOrder: [],
     nodeOrders: [],
     columns: [],
-    turns: { slots: new Map(), left: [], right: [] },
+    turns: { offsets: new Map(), left: [], right: [] },
     maxOrder: -1,
     shapes: emptyTrackShapes(),
     trackForRuler: undefined,

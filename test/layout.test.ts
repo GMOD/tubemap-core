@@ -67,12 +67,12 @@ const runTracks: InputTrack[] = [
 ]
 
 function expectFiniteGeometry(layout: TubeMapLayout) {
-  const { rectangles, curves, verticalRectangles, corners } = layout.shapes
-  for (const shape of [...rectangles, ...curves, ...verticalRectangles]) {
+  const { rectangles, curves, turns } = layout.shapes
+  for (const shape of [...rectangles, ...curves, ...turns]) {
     const { xStart, xEnd, yStart, yEnd } = shape
     expect([xStart, xEnd, yStart, yEnd].every(Number.isFinite)).toBe(true)
   }
-  for (const { path } of corners) {
+  for (const { path } of turns) {
     expect(path).not.toMatch(/NaN|Infinity/)
   }
   expect(Object.values(layout.bounds).every(Number.isFinite)).toBe(true)
@@ -160,27 +160,19 @@ describe('layoutTubeMap', () => {
   })
 
   it('keys each shape by the id of the track it draws, leaving color out', () => {
-    const { rectangles, curves, corners, verticalRectangles } = layoutTubeMap(
-      nodes,
-      tracks,
-      [],
-      { transform: MERGE },
-    )!.shapes
+    const { rectangles, curves, turns } = layoutTubeMap(nodes, tracks, [], {
+      transform: MERGE,
+    })!.shapes
     expect(new Set(rectangles.map(r => `${r.name}:${r.id}`))).toEqual(
       new Set(['ref:0', 'alt:1']),
     )
-    for (const shape of [
-      ...rectangles,
-      ...curves,
-      ...corners,
-      ...verticalRectangles,
-    ]) {
+    for (const shape of [...rectangles, ...curves, ...turns]) {
       expect(shape).not.toHaveProperty('color')
     }
   })
 
-  it('names the track on a turnaround’s corners', () => {
-    const { corners } = layoutTubeMap(
+  it('names the track on a turn', () => {
+    const { turns } = layoutTubeMap(
       nodes,
       [
         tracks[0]!,
@@ -194,19 +186,19 @@ describe('layoutTubeMap', () => {
       [],
       { transform: MERGE },
     )!.shapes
-    expect(corners.length).toBeGreaterThan(0)
-    expect(new Set(corners.map(c => `${c.name}:${c.id}`))).toEqual(
+    expect(turns.length).toBeGreaterThan(0)
+    expect(new Set(turns.map(c => `${c.name}:${c.id}`))).toEqual(
       new Set(['loop:1']),
     )
   })
 
-  it('bounds the outer corner of the outermost of two turnarounds', () => {
+  it('bounds the outermost of two turns', () => {
     const layout = layoutTubeMap(nodes, [
       { id: 0, sequence: ['1', '2', '4', '4', '4'], sourceTrackID: 0 },
     ])!
-    expect(layout.shapes.corners).toHaveLength(8)
-    const xs = layout.shapes.corners.flatMap(corner =>
-      flattenPath(corner.path).map(([x]) => x),
+    expect(layout.shapes.turns).toHaveLength(4)
+    const xs = layout.shapes.turns.flatMap(turn =>
+      flattenPath(turn.path).map(([x]) => x),
     )
     expect(maxOf(xs)).toBeLessThanOrEqual(layout.bounds.maxX)
     expect(minOf(xs)).toBeGreaterThanOrEqual(layout.bounds.minX)
@@ -967,12 +959,11 @@ describe('layoutTubeMap', () => {
         .filter(r => r.id === 11)
         .map(r => r.xEnd)
       expect(maxOf(ends)).toBeGreaterThan(two.x + two.pixelWidth)
-      const stems = layout.shapes.verticalRectangles
-        .filter(r => r.xStart > two.x + two.pixelWidth + 5)
-        .map(r => r.xStart)
+      const outer = layout.shapes.turns
+        .map(turn => turn.xEnd)
         .toSorted((a, b) => a - b)
-      expect(stems).toHaveLength(3)
-      expect(stems.slice(1).map((x, i) => x - stems[i]!)).toEqual([10, 10])
+      expect(outer).toHaveLength(3)
+      expect(outer.slice(1).map((x, i) => x - outer[i]!)).toEqual([10, 10])
     })
   })
 
@@ -1007,7 +998,7 @@ describe('layoutTubeMap', () => {
     const [read] = layout.reads
     expect(read!.sequence).toEqual(['1', '2', '3'])
     expect(read!.path.every(s => s.isForward)).toBe(true)
-    expect(layout.shapes.corners).toEqual([])
+    expect(layout.shapes.turns).toEqual([])
     expect(two!.seq[read!.sequenceNew![1]!.mismatches[0]!.pos]).toBe('C')
   })
 

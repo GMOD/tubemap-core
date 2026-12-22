@@ -169,6 +169,11 @@ headless rendering) are in its
   shortest innermost. Upstream hangs every read under the haplotypes, where a
   long deletion dips below the tallest stack of alleles it passes and crosses
   what leads to them
+- A tube is as wide all the way round a turn as along its rows, where upstream
+  draws every stem 7 px or less, so a 60 px band ran through a 7 px neck. Turns
+  that ring each other bend about one centre, where upstream gives every bend a
+  7 px radius and a stack of them meets in a mitre. A turn is one path in
+  `shapes.turns`, in place of upstream's two corners and three rectangles
 - A turn takes the place nearest its column that is outside the turns within its
   rows, and shares it with turns at other rows. Upstream gives each the next 10
   px out in the order they are drawn, so inner turns cross outer ones. Lane

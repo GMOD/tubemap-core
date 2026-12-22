@@ -1,6 +1,6 @@
 // How far beside its column each turn reaches, where a tube comes back through
 // the column it has just left
-import { maxOf } from './minMax.ts'
+import { TUBE_WIDTH } from './config.ts'
 import { TURN_ROOM } from './spacing.ts'
 
 import type { LayoutState } from './state.ts'
@@ -11,25 +11,47 @@ interface Turn {
   to: Segment
   top: number
   bottom: number
+  width: number
 }
 
-// The turns of a drawing: `slots` has the slot of each by the segment it leads
-// to, counting out from the column, and `left` and `right` how many each column
-// has on that side
+// The turns of a drawing: `offsets` has how many px of other turns lie between
+// each and its column, by the segment it leads to, and `left` and `right` how
+// many px the turns of each column take on that side
 export interface Turns {
-  slots: Map<Segment, number>
+  offsets: Map<Segment, number>
   left: number[]
   right: number[]
 }
 
-export const SLOT_PX = 10
+// px between two turns, one round the other
+const TURN_GAP = 3
 // px between the rows of two turns that share a slot
 const CLEAR = 2
 
-// The px beside a column that lane changes leave to so many slots of turns. One
-// alone draws within the least gap there is, across the lane changes.
-export function turnReach(slots: number): number {
-  return slots < 2 ? 0 : SLOT_PX * slots + TURN_ROOM
+// How far past its column a turn leaves its row, and the inner radius of the
+// innermost
+export const TURN_START = 5
+export const TURN_RADIUS = 7
+
+// The most px of turns that draw within the least gap there is, across the lane
+// changes: one tube or read
+const LONE_TURN = TUBE_WIDTH + TURN_GAP
+
+// The px beside a column that lane changes leave to turns that take so many
+export function turnReach(px: number): number {
+  return px <= LONE_TURN ? 0 : px + TURN_ROOM
+}
+
+// The px a gap between columns takes for the turns on both sides of it
+export function turnsRoom(left: number, right: number, columnGap: number) {
+  const reach = turnReach(left) + turnReach(right)
+  const facing =
+    2 * (TURN_START + TURN_RADIUS) + left + right - TURN_GAP - columnGap
+  return left + right === 0
+    ? 0
+    : reach === 0
+      ? Math.max(TURN_ROOM, left > 0 && right > 0 ? facing : 0)
+      : reach + TURN_ROOM
 }
 
 // The nearest slot to the column for each turn that is outside every turn within
@@ -99,17 +121,30 @@ export function placeTurns({ tracks, maxOrder }: LayoutState): Turns {
           to,
           top: Math.min(from.y!, to.y!),
           bottom: Math.max(from.y!, to.y!) + width,
+          width,
         })
       }
     })
   }
-  const slots = new Map<Segment, number>()
+  const offsets = new Map<Segment, number>()
+  // Each slot is as wide as its widest turn
   const place = (turns: readonly Turn[]) => {
-    const placed = slotsOf(turns)
-    placed.forEach((slot, segment) => {
-      slots.set(segment, slot)
+    const slots = slotsOf(turns)
+    const widths: number[] = []
+    for (const { to, width } of turns) {
+      const slot = slots.get(to)!
+      widths[slot] = Math.max(widths[slot] ?? 0, width)
+    }
+    let px = 0
+    const starts = widths.map(width => {
+      const start = px
+      px += width + TURN_GAP
+      return start
     })
-    return placed.size === 0 ? 0 : maxOf(placed.values()) + 1
+    slots.forEach((slot, segment) => {
+      offsets.set(segment, starts[slot]!)
+    })
+    return px
   }
-  return { slots, left: left.map(place), right: right.map(place) }
+  return { offsets, left: left.map(place), right: right.map(place) }
 }

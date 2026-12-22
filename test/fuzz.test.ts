@@ -54,7 +54,7 @@ const columns = (layout: TubeMapLayout) =>
 
 const horizontal = ({ shapes }: TubeMapLayout) => [
   ...shapes.rectangles,
-  ...shapes.verticalRectangles,
+  ...shapes.turns,
   ...shapes.curves,
 ]
 
@@ -75,7 +75,7 @@ function expectDrawnInsideBounds(layout: TubeMapLayout) {
   const { minX, maxX, minY, maxY } = layout.bounds
   expect(coordinates(layout).filter(n => !Number.isFinite(n))).toEqual([])
   expect(
-    layout.shapes.corners.filter(({ path }) =>
+    layout.shapes.turns.filter(({ path }) =>
       /NaN|Infinity|undefined/.test(path),
     ),
   ).toEqual([])

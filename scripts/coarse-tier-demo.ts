@@ -151,17 +151,8 @@ function figure({ file, tab, note }: (typeof FIGURES)[number]) {
   }) => `M${r.xStart} ${r.yStart}H${r.xEnd + 1}V${r.yEnd + 1}H${r.xStart}Z`
   const { shapes } = layout
   // [tube, or -1 for the reference, least x, most x, most y, path]
-  const extent = (path: string) => {
-    const numbers = [...path.matchAll(/-?[\d.]+/g)].map(Number)
-    const xs = numbers.filter((_, i) => i % 2 === 0)
-    const ys = numbers.filter((_, i) => i % 2 === 1)
-    return [xs, ys].map(v => [
-      v.reduce((a, b) => Math.min(a, b)),
-      v.reduce((a, b) => Math.max(a, b)),
-    ])
-  }
   const pieces = [
-    ...[...shapes.rectangles, ...shapes.verticalRectangles].map(r => [
+    ...shapes.rectangles.map(r => [
       index.get(r.id) ?? -1,
       r.xStart,
       r.xEnd + 1,
@@ -177,16 +168,13 @@ function figure({ file, tab, note }: (typeof FIGURES)[number]) {
         Math.max(c.yStart, c.yEnd) + c.width,
         c.path!,
       ]),
-    ...shapes.corners.map(c => {
-      // an H in the path takes one number, so give it the y it runs at
-      const [xs, ys] = extent(
-        c.path.replaceAll(
-          /Q (\S+) (\S+) (\S+) (\S+) H (\S+)/g,
-          'Q $1 $2 $3 $4 L $5 $4',
-        ),
-      )
-      return [index.get(c.id) ?? -1, xs![0]!, xs![1]!, ys![1]!, c.path]
-    }),
+    ...shapes.turns.map(t => [
+      index.get(t.id) ?? -1,
+      Math.min(t.xStart, t.xEnd),
+      Math.max(t.xStart, t.xEnd),
+      t.yEnd,
+      t.path,
+    ]),
   ].map(([tube, x0, x1, y1, path]) => [
     tube,
     Math.round(x0 as number),

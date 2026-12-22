@@ -13,7 +13,7 @@ Auto-generated from the TSDoc of `TubeMapLayout`'s members in [`src/layout.ts`](
 
 | Field | Holds |
 | --- | --- |
-| `shapes` | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes), `corners` and `verticalRectangles` (inversions). Each shape has coordinates and its track's `id` |
+| `shapes` | What to draw: `rectangles` (straight tube segments), `curves` (tubes changing lane between nodes) and `turns` (tubes turning around beside a node, as an inversion does). Each shape has coordinates and its track's `id` |
 | `nodes` | Every node given, indexed from 1, with a hole at 0. One a visible track or a read reaches is placed, with `order` 0 or more, `x`, `y`, `pixelWidth`, `contentHeight` and the `tracks` through it; any other has `order` -1 |
 | `tracks` | The haplotype tracks and placed reads, each with its `path` and `width`. A shape's `id` matches its track's `id` |
 | `reads` | The placed reads alone. A part drawn with `stat: 'band'` puts its bands here instead, the haplotypes' before the reads or their bands |
@@ -105,7 +105,7 @@ Their shapes have `type: 'read'`, so call
   read takes the shade its `id` picks, so neighbouring reads differ. Before
   2.1.0 sequenceTubeMap painted forward blue, as vg's tube map does since 2023
 
-- `flattenPath(d, steps)` turns any curve, corner or node outline into points,
+- `flattenPath(d, steps)` makes any curve, turn or node outline into points,
   each Bézier split into `steps` straight pieces. Use it for renderers that fill
   polygons, such as matplotlib or R's grid.
 - `readMismatches(layout)` places every read's substitutions, deletions and

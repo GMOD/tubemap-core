@@ -26,6 +26,7 @@ interface Golden {
   verticalRectangles?: Box[]
   curves?: Drawn[]
   corners?: Drawn[]
+  turns?: Drawn[]
 }
 
 const [revision = 'HEAD', out = 'golden-sheet.html'] = process.argv.slice(2)
@@ -65,7 +66,11 @@ function svg(golden: Golden) {
         ),
         ...(golden.rectangles ?? []).map(rect),
         ...(golden.verticalRectangles ?? []).map(rect),
-        ...[...(golden.curves ?? []), ...(golden.corners ?? [])].flatMap(c =>
+        ...[
+          ...(golden.curves ?? []),
+          ...(golden.corners ?? []),
+          ...(golden.turns ?? []),
+        ].flatMap(c =>
           c.path === undefined
             ? []
             : [`<path d="${c.path}" fill="${color(c.id)}"/>`],
