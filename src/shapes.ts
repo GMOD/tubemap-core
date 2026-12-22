@@ -2,7 +2,6 @@
 // box around them all
 import { maxOf, minOf } from './minMax.ts'
 import { clampedXCoordinateOfBaseWithinNode } from './nodeX.ts'
-import { END_STUB, NODE_PAD } from './spacing.ts'
 import { SLOT_PX, turnReach } from './turns.ts'
 
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
@@ -38,9 +37,6 @@ function compareTrackByInitialOrdering(trackA: Track, trackB: Track): number {
   return 0
 }
 
-// How far a node's outline and its stroke reach past the node
-const OUTLINE = NODE_PAD + 1
-
 // The box around every node outline and track shape. A turnaround's corners
 // reach as far out as its vertical rectangles draw, a px past their xEnd, so
 // the rectangles and curves stand in for them.
@@ -52,6 +48,9 @@ export function getImageDimensions(state: LayoutState): ImageBounds {
     maxY: -Infinity,
   }
 
+  const { nodePad, endStub } = state.config.spacing
+  // how far a node's outline and its stroke reach past the node
+  const outline = nodePad + 1
   const { rectangles, verticalRectangles, curves } = state.shapes
   for (const shapes of [rectangles, verticalRectangles, curves]) {
     for (const { xStart, xEnd } of shapes) {
@@ -66,12 +65,12 @@ export function getImageDimensions(state: LayoutState): ImageBounds {
 
   state.nodes.forEach((node: MaybeUnplacedNode) => {
     if (node.x !== undefined) {
-      bounds.minX = Math.min(bounds.minX, node.x - OUTLINE)
-      bounds.maxX = Math.max(bounds.maxX, node.x + END_STUB + node.pixelWidth)
+      bounds.minX = Math.min(bounds.minX, node.x - outline)
+      bounds.maxX = Math.max(bounds.maxX, node.x + endStub + node.pixelWidth)
     }
     if (node.y !== undefined) {
-      bounds.minY = Math.min(bounds.minY, node.y - OUTLINE)
-      bounds.maxY = Math.max(bounds.maxY, node.y + node.contentHeight + OUTLINE)
+      bounds.minY = Math.min(bounds.minY, node.y - outline)
+      bounds.maxY = Math.max(bounds.maxY, node.y + node.contentHeight + outline)
     }
   })
 
@@ -102,6 +101,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
   // generate x coords where each order starts and ends
   const orderStartX: number[] = []
   const orderEndX: number[] = []
+  const { endStub } = state.config.spacing
   state.nodes.forEach((node: MaybeUnplacedNode) => {
     if (node.x !== undefined) {
       orderStartX[node.order] = node.x
@@ -150,7 +150,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       ? exitX({ ...last, isForward: !last.isForward })
       : type === 'read'
         ? readBaseX(state, last, track.finalNodeCoverLength ?? 0)
-        : exitX(last) + (last.isForward ? END_STUB : -END_STUB)
+        : exitX(last) + (last.isForward ? endStub : -endStub)
 
     const first = path[0]!
     let yStart = first.y!
@@ -159,8 +159,8 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       : type === 'read'
         ? readBaseX(state, first, track.firstNodeOffset ?? 0)
         : first.isForward
-          ? orderStartX[first.order]! - END_STUB
-          : orderEndX[first.order]! + END_STUB
+          ? orderStartX[first.order]! - endStub
+          : orderEndX[first.order]! + endStub
 
     for (let i = 1; i < path.length; i += 1) {
       const prev = path[i - 1]!

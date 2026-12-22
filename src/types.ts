@@ -122,6 +122,8 @@ export interface Node extends InputNode {
   order?: number | undefined
   y: number
   contentHeight: number
+  // How far outside its x extent and its tubes nodeOutlinePath draws its box
+  pad: number
   x: number
   successors: number[]
   predecessors: number[]

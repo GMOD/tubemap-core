@@ -1,7 +1,7 @@
 {
-  "bounds": {"minX":8,"maxX":3897.256267999574,"minY":-30,"maxY":318},
+  "bounds": {"minX":4,"maxX":4085.3238107017287,"minY":-42,"maxY":350},
   "panels": [
     {"facet":{"field":"sample","key":null},"readCount":0,"haplotypeCount":8,"offsetY":0},
-    {"facet":{"field":"sample","reads":true},"readCount":5,"haplotypeCount":0,"offsetY":231}
+    {"facet":{"field":"sample","reads":true},"readCount":5,"haplotypeCount":0,"offsetY":247}
   ]
 }

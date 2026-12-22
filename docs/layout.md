@@ -30,14 +30,14 @@ For the example above:
 
 ```ts
 layout.bounds
-// { minX: 0, maxX: 185.57, minY: 10, maxY: 85 }
+// { minX: 8, maxX: 155, minY: 14, maxY: 70 }
 
 layout.nodes[1]
 // { name: '1', seq: 'ACGT', x: 20, y: 20, pixelWidth: 17, contentHeight: 30,
-//   order: 0, tracks: [0, 1], successors: [2, 3], ... }
+//   pad: 5, order: 0, tracks: [0, 1], successors: [2, 3], ... }
 
 layout.shapes.rectangles[0]
-// { xStart: 0, yStart: 35, xEnd: 37, yEnd: 49, id: 1, name: 'alt',
+// { xStart: 8, yStart: 35, xEnd: 37, yEnd: 49, id: 1, name: 'alt',
 //   type: 'haplotype' }
 ```
 
@@ -56,7 +56,9 @@ layout.shapes.rectangles[0]
 
 - `curvePaths(curves, type)` fills in each curve's SVG `path`
 - `nodeOutlinePath(node)` returns a node's box as path data (`new Path2D(d)` on
-  a canvas)
+  a canvas). The box is `node.pad` px outside the node on every side: read it
+  from the node to hit-test a box, since it is 9 where nodes are a base per
+  character and 5 elsewhere
 - A renderer that squeezes the layout's x between columns passes the widest gap
   it draws, in px, as `curvePaths(curves, type, { gapWidth })`, so steep curves
   keep their width

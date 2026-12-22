@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":8,"maxX":57,"minY":14,"maxY":41},
+  "bounds": {"minX":4,"maxX":61,"minY":10,"maxY":45},
   "maxOrder": 0,
   "trackForRuler": "GRCh38.chr14",
   "coarsened": null,
@@ -11,7 +11,7 @@
     {"id":0,"type":"haplotype","width":15,"reverse":false}
   ],
   "rectangles": [
-    {"xStart":8,"yStart":20,"xEnd":57,"yEnd":34,"id":0,"type":"haplotype"}
+    {"xStart":4,"yStart":20,"xEnd":61,"yEnd":34,"id":0,"type":"haplotype"}
   ],
   "curves": [],
   "corners": [],

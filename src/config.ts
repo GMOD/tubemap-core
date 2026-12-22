@@ -1,6 +1,9 @@
 // A spec's sizes and steps, as the layout's passes read them
 
+import { LETTERED_NODE_PAD, NODE_PAD, spacingAround } from './spacing.ts'
+
 import type { Stat } from './readSpec.ts'
+import type { Spacing } from './spacing.ts'
 import type {
   NodeWidth,
   Part,
@@ -32,6 +35,7 @@ export interface LayoutConfig {
   stats: Record<Part, Stat>
   nodeWidth: NodeSizing
   tubeWidth: TubeSizing
+  spacing: Spacing
 }
 
 export const TUBE_WIDTH = 15
@@ -85,6 +89,10 @@ export function configFrom(
   host: TopologyHost,
 ): LayoutConfig {
   const steps = spec.transform ?? []
+  const nodeWidth = nodeSizing(
+    spec.nodes?.encoding?.width ?? {},
+    host.charWidth ?? DEFAULT_CHAR_WIDTH,
+  )
   return {
     merge: steps.some(step => step.type === 'merge'),
     unstrand: steps.some(step => step.type === 'unstrand'),
@@ -93,12 +101,12 @@ export function configFrom(
       tubes: spec.tubes?.stat ?? 'identity',
       reads: spec.reads?.stat ?? 'identity',
     },
-    nodeWidth: nodeSizing(
-      spec.nodes?.encoding?.width ?? {},
-      host.charWidth ?? DEFAULT_CHAR_WIDTH,
-    ),
+    nodeWidth,
     tubeWidth: tubeSizing(
       spec.tubes?.encoding?.strokeWidth ?? { field: 'count' },
+    ),
+    spacing: spacingAround(
+      nodeWidth.by === 'character' ? LETTERED_NODE_PAD : NODE_PAD,
     ),
   }
 }

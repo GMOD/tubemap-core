@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import { layoutTubeMap } from '../src/layout.ts'
 import { maxOf, minOf } from '../src/minMax.ts'
-import { NODE_PAD } from '../src/spacing.ts'
+import { LETTERED_NODE_PAD, NODE_PAD } from '../src/spacing.ts'
 import { narrowestShare } from './appearance.ts'
 
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
@@ -83,6 +83,22 @@ describe('nodeOutlinePath', () => {
         node.x + value + NODE_PAD,
       ])
     }
+  })
+
+  it('holds the bases hosts write across its top, 14 px high on a baseline 4 px down, where nodes are a base per character', () => {
+    const layout = layoutTubeMap(nodes, tracks, [], {
+      nodes: { encoding: { width: { scale: { type: 'identity' } } } },
+    })!
+    const node = layout.nodes[1]!
+    const points = flattenPath(nodeOutlinePath(node))
+    const xs = points.map(([x]) => x)
+    expect(node.pad).toBe(LETTERED_NODE_PAD)
+    expect([minOf(xs), maxOf(xs)]).toEqual([
+      node.x - LETTERED_NODE_PAD,
+      node.x + node.pixelWidth + LETTERED_NODE_PAD,
+    ])
+    // capitals of a 14 px monospace font are under 10 px high; the stroke is 2 px
+    expect(minOf(points.map(([, y]) => y)) + 1).toBeLessThan(node.y + 4 - 10)
   })
 })
 

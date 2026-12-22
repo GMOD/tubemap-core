@@ -1,7 +1,7 @@
 // Each node's width, its x, and the x of a base within it
 import { DEFAULT_CHAR_WIDTH } from './config.ts'
 import { maxOf } from './minMax.ts'
-import { COLUMN_GAP, TURN_ROOM, WIDE_ROOM } from './spacing.ts'
+import { TURN_ROOM, WIDE_ROOM } from './spacing.ts'
 import { compareNodesByOrder } from './state.ts'
 import { turnReach } from './turns.ts'
 
@@ -16,6 +16,7 @@ export function generateNodeXCoords(state: LayoutState): void {
   const sortedNodes = state.nodes.slice()
   sortedNodes.sort(compareNodesByOrder)
   const extra = extraGaps(state)
+  const { columnGap } = state.config.spacing
 
   sortedNodes.forEach(node => {
     if (node.order >= 0) {
@@ -24,7 +25,7 @@ export function generateNodeXCoords(state: LayoutState): void {
         currentX = nextX + extra[node.order]!
       }
       node.x = currentX
-      nextX = Math.max(nextX, currentX + COLUMN_GAP + node.pixelWidth)
+      nextX = Math.max(nextX, currentX + columnGap + node.pixelWidth)
     }
   })
 }
@@ -108,6 +109,9 @@ export function nodePixelCoordinatesInX(node: Node): [number, number] {
 // calculate node widths depending on sequence lengths and chosen calculation method
 export function generateNodeWidth(state: LayoutState): void {
   const sizing = state.config.nodeWidth
+  state.nodes.forEach(node => {
+    node.pad = state.config.spacing.nodePad
+  })
   switch (sizing.by) {
     case 'log':
       state.nodes.forEach(node => {
@@ -135,8 +139,8 @@ export function generateNodeWidth(state: LayoutState): void {
     case 'character': {
       // The label draws a base per character from x - 4, in a monospace font
       // whose character width the caller measures. pixelWidth runs from the
-      // first character to the last, so the outline, NODE_PAD px wider each
-      // side, holds the whole label of characters up to 9 px wide, and
+      // first character to the last, so the outline, `pad` px wider each
+      // side, holds the whole label of characters up to 13 px wide, and
       // nodePixelCoordinatesInX's half character each side puts base i under
       // letter i.
       const charWidth = sizing.charWidth

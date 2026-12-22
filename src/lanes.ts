@@ -1,8 +1,8 @@
 // The haplotypes' lanes: which tube is over which in each column, and each one's y
 import { joinedLeft, orderLanes } from './laneOrder.ts'
-import { NODE_GAP, TUBE_GAP } from './spacing.ts'
 import { isForwardIndex } from './strand.ts'
 
+import type { Spacing } from './spacing.ts'
 import type {
   LaneBlock,
   LayoutState,
@@ -66,12 +66,16 @@ export function basicPath(state: LayoutState, track: Track): Segment[] {
 
 // The px between two blocks of a column, one over the other. Tubes passing in a
 // gap lie edge to edge, but for two turns of one tube.
-function spaceBetween(above: LaneBlock, below: LaneBlock): number {
+function spaceBetween(
+  { nodeGap, tubeGap }: Spacing,
+  above: LaneBlock,
+  below: LaneBlock,
+): number {
   if (below.node !== null) {
-    return above.node === null ? TUBE_GAP : NODE_GAP
+    return above.node === null ? tubeGap : nodeGap
   }
   const turns = above.tubes.at(-1)!.track === below.tubes[0]!.track
-  return (above.node === null ? 0 : TUBE_GAP) + (turns ? 10 : 0)
+  return (above.node === null ? 0 : tubeGap) + (turns ? 10 : 0)
 }
 
 // A shift a tube wants, and how much it counts: the tube's width
@@ -145,7 +149,7 @@ function placeColumn(
   const pools: Pool[] = []
   column.forEach((block, i) => {
     if (i > 0) {
-      y += spaceBetween(column[i - 1]!, block)
+      y += spaceBetween(state.config.spacing, column[i - 1]!, block)
     }
     const top = y
     const pulls: Pull[] = []

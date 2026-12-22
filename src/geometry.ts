@@ -4,7 +4,6 @@
 // flattenPath turns either into points for a renderer that fills polygons.
 import { groupBy } from './groupBy.ts'
 import { maxOf, minOf } from './minMax.ts'
-import { NODE_PAD } from './spacing.ts'
 
 import type { Node, TrackCurve, TrackType } from './types.ts'
 
@@ -210,18 +209,19 @@ export function flattenPath(d: string, steps = 16): [number, number][] {
   return points
 }
 
-// A node's outline: a rounded box NODE_PAD px outside the node's x extent and its
+// A node's outline: a rounded box `pad` px outside the node's x extent and its
 // content height, the tracks through it inside.
 export function nodeOutlinePath({
   x,
   y,
   pixelWidth,
   contentHeight,
+  pad,
 }: Node): string {
   const right = x + pixelWidth
   const bottom = y + contentHeight
-  const [outLeft, outRight] = [x - NODE_PAD, right + NODE_PAD]
-  const [outTop, outBottom] = [y - NODE_PAD, bottom + NODE_PAD]
+  const [outLeft, outRight] = [x - pad, right + pad]
+  const [outTop, outBottom] = [y - pad, bottom + pad]
   return [
     `M ${outLeft} ${y} Q ${outLeft} ${outTop} ${x} ${outTop}`,
     `L ${right} ${outTop} Q ${outRight} ${outTop} ${outRight} ${y}`,
