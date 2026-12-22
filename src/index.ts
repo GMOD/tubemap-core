@@ -1,6 +1,7 @@
 export type * from './types.ts'
 export * from './layout.ts'
 export * from './geometry.ts'
+export * from './linkTracks.ts'
 export * from './panSN.ts'
 export * from './mismatches.ts'
 export * from './readColors.ts'
