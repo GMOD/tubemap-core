@@ -1,3 +1,9 @@
+## [7.1.1](https://github.com/GMOD/tubemap-core/compare/v7.1.0...v7.1.1) (2026-12-22)
+
+### Other Changes
+
+- Where nodes are a base per character a gap widens for a wide tube that changes lanes only until it is 40 px, as at other widths, where it took 12 px over its 36: those maps draw up to 9% narrower than in 7.1.0, their tubes as thick as in 7.0.0 to within half a percent ([ed6fb01](https://github.com/GMOD/tubemap-core/commit/ed6fb01f9f04471aa28186bcc9fa07f361ed4d16))
+
 ## [7.1.0](https://github.com/GMOD/tubemap-core/compare/v7.0.0...v7.1.0) (2026-12-22)
 
 ### Other Changes
