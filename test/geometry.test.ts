@@ -115,26 +115,24 @@ describe('curvePaths', () => {
       })),
       { nodes: { encoding: { width: { value: 84 } } } },
     )!
-    const curves = curvePaths(layout.shapes.curves, 'read').map(curve => ({
-      curve,
-      poly: flattenPath(curve.path!, 64),
-    }))
-    return curves.flatMap(({ curve, poly }, i) =>
-      curves.slice(i + 1).map(other => {
-        let shared = 0
-        for (let x = curve.xStart; x <= curve.xEnd; x += 0.5) {
-          for (
-            let y = Math.min(curve.yStart, curve.yEnd);
-            y <= Math.max(curve.yStart, curve.yEnd) + curve.width;
-            y += 0.5
-          ) {
-            if (contains(poly, [x, y]) && contains(other.poly, [x, y])) {
-              shared += 1
-            }
+    const covered = curvePaths(layout.shapes.curves, 'read').map(curve => {
+      const poly = flattenPath(curve.path!, 64)
+      const cells = new Set<string>()
+      for (let x = Math.floor(curve.xStart); x <= curve.xEnd; x += 0.5) {
+        for (
+          let y = Math.floor(Math.min(curve.yStart, curve.yEnd));
+          y <= Math.max(curve.yStart, curve.yEnd) + curve.width;
+          y += 0.5
+        ) {
+          if (contains(poly, [x, y])) {
+            cells.add(`${x},${y}`)
           }
         }
-        return shared
-      }),
+      }
+      return cells
+    })
+    return covered.flatMap((cells, i) =>
+      covered.slice(i + 1).map(other => cells.intersection(other).size),
     )
   }
 
