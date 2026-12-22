@@ -3,6 +3,7 @@
 import { groupBy } from './groupBy.ts'
 import { budgeBelow, basicPath } from './lanes.ts'
 import { compareRanks, laneRank, placePassingLanes } from './passingLanes.ts'
+import { placeSkipsOver, skipsAlongReference } from './skipsOver.ts'
 import { compareNodesByOrder } from './state.ts'
 
 import type { LayoutState, MaybeUnplacedNode, MaybeUnset } from './state.ts'
@@ -88,6 +89,7 @@ export function placeReads(state: LayoutState): void {
   const sortedNodes = state.nodes.filter(node => node.order >= 0)
   sortedNodes.sort(compareNodesByOrder)
 
+  const over = new Set(skipsAlongReference(state))
   // One set per layer and source track: haplotype bands, then each read file
   const sets = new Map<
     string,
@@ -95,6 +97,9 @@ export function placeReads(state: LayoutState): void {
   >()
   for (let i = 0; i < state.reads.length; i++) {
     const read = state.reads[i]!
+    if (over.has(read)) {
+      continue
+    }
     const layer = read.haplotypeShare === undefined ? 1 : 0
     const source = read.sourceTrackID
     const key = `${layer}:${source}`
@@ -117,7 +122,11 @@ export function placeReads(state: LayoutState): void {
     }
   })
 
-  placePassingLanes(state.reads, calculateBottomY(state))
+  placePassingLanes(
+    state.reads.filter(read => !over.has(read)),
+    calculateBottomY(state),
+  )
+  placeSkipsOver(state, [...over])
 }
 
 // A row on a node ranks by the node or lane it meets in the column to its left

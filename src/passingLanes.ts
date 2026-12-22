@@ -1,6 +1,7 @@
 // The lanes below the columns, for the reads and bands that pass a column
 // without a node: a read over a bubble it skips, a deletion's band, the way back
-// from an inversion
+// from an inversion. src/skipsOver.ts passes them over the columns instead, with y
+// counting upward.
 import type { Segment, Track } from './types.ts'
 
 export function compareRanks(a: readonly number[], b: readonly number[]) {

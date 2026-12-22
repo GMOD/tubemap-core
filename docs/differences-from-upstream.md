@@ -164,6 +164,11 @@ headless rendering) are in its
   height, inside any longer one of its source over it. Upstream puts it under
   the nodes of each column in turn, so a long deletion steps up and down with
   every column it skips
+- Where the reference is the only haplotype drawn, as in banded views and the
+  coarse tier, a band or link that only skips along it is drawn over it, the
+  shortest innermost. Upstream hangs every read under the haplotypes, where a
+  long deletion dips below the tallest stack of alleles it passes and crosses
+  what leads to them
 - A turn takes the place nearest its column that is outside the turns within its
   rows, and shares it with turns at other rows. Upstream gives each the next 10
   px out in the order they are drawn, so inner turns cross outer ones. Lane
