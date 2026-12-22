@@ -2695,3 +2695,51 @@ describe('layoutTubeMap', () => {
     })
   })
 })
+
+describe('a band beside a wider node of its column', () => {
+  const nodes = [
+    { name: 'a', sequenceLength: 100 },
+    { name: 'narrow', sequenceLength: 1 },
+    { name: 'wide', sequenceLength: 200_000 },
+    { name: 'd', sequenceLength: 100 },
+  ]
+  const track = (id: number, sequence: string[]) => ({
+    id,
+    name: `t${id}`,
+    sequence,
+    sourceTrackID: 0,
+  })
+
+  it.each([
+    ['forward', ['a', 'narrow', 'd']],
+    ['backward', ['-d', '-narrow', '-a']],
+  ])(
+    'runs %s from its own node to the next with no gap over the rest of the column',
+    (_, sequence) => {
+      const layout = layoutTubeMap(
+        nodes,
+        [
+          track(0, ['a', 'narrow', 'd']),
+          track(1, sequence),
+          track(2, ['a', 'wide', 'd']),
+        ],
+        [],
+        { tubes: { stat: 'band' } },
+      )!
+      const narrow = layout.nodes[layout.nodeMap.get('narrow')!]!
+      const d = layout.nodes[layout.nodeMap.get('d')!]!
+      const wide = layout.nodes[layout.nodeMap.get('wide')!]!
+      const own = narrow.x + narrow.pixelWidth
+      expect(wide.x + wide.pixelWidth).toBeGreaterThan(own)
+      const spans = layout.shapes.rectangles.filter(
+        ({ id, yStart }) =>
+          layout.bandMeta.has(id) &&
+          yStart >= narrow.y &&
+          yStart < narrow.y + narrow.contentHeight,
+      )
+      expect(
+        spans.some(({ xStart, xEnd }) => xStart <= own && xEnd >= d.x),
+      ).toBe(true)
+    },
+  )
+})

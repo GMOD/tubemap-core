@@ -142,12 +142,18 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       right
         ? turnReach(state.turns.right[order]!)
         : -turnReach(state.turns.left[order]!)
+    // a band's end on its node's own edge, which in a column of wider nodes lies
+    // short of the column's
+    const bandX = ({ node }: Segment, right: boolean) => {
+      const { x, pixelWidth } = state.nodes[node!]!
+      return right ? x + pixelWidth : x
+    }
     const beyond = (isForward: boolean, xs: readonly number[]) =>
       isForward ? maxOf(xs) : minOf(xs)
     const band = state.bandMeta.has(id)
     const last = path[path.length - 1]!
     const endX = band
-      ? exitX({ ...last, isForward: !last.isForward })
+      ? bandX(last, !last.isForward)
       : type === 'read'
         ? readBaseX(state, last, track.finalNodeCoverLength ?? 0)
         : exitX(last) + (last.isForward ? endStub : -endStub)
@@ -155,7 +161,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
     const first = path[0]!
     let yStart = first.y!
     let xStart = band
-      ? exitX(first)
+      ? bandX(first, first.isForward)
       : type === 'read'
         ? readBaseX(state, first, track.firstNodeOffset ?? 0)
         : first.isForward
