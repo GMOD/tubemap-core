@@ -141,6 +141,9 @@ function compareLeftRanks(
     : compareRanks(a, b)
 }
 
+// px by which summed fractions of a px may put rows into each other
+const ROUNDING = 1e-6
+
 // Place a particular collection of reads, identified by a list of read
 // numbers, into the given node at the right Y coordinates. All reads in all
 // nodes above it, and no reads in any nodes below it, are already placed.
@@ -205,61 +208,71 @@ function placeReadSet(
   incomingKeys.sort(
     (a, b) => compareLeftRanks(a.left, b.left) || compareIncomingReadKeys(a, b),
   )
-  const incomingReads = incomingKeys.map(k => k.entry)
 
+  // The incoming reads stack from the top, and those from `next` on may still be
+  // pushed further down than `pushed` px to make room for the outgoing ones
   let currentY = startY
-  const incomingAt = new Map<number, Span>()
-  incomingReads.forEach(([readID, pathIdx]) => {
+  const incoming = incomingKeys.map(({ entry: [readID, pathIdx] }) => {
     const read = state.reads[readID]!
-    read.path[pathIdx]!.y = currentY
-    incomingAt.set(currentY, forwardStrandSpan(read, pathIdx, node))
+    const segment = read.path[pathIdx]!
+    const top = currentY
+    segment.y = top
     currentY += read.width
+    return {
+      segment,
+      span: forwardStrandSpan(read, pathIdx, node),
+      top,
+      bottom: currentY,
+    }
   })
-  let maxY = currentY
+  let next = 0
+  let pushed = 0
+  const incomingAt = new Map<number, Span>()
+  const settle = (until: (row: (typeof incoming)[number]) => boolean) => {
+    while (next < incoming.length && !until(incoming[next]!)) {
+      const { segment, span, top } = incoming[next]!
+      segment.y = top + pushed
+      incomingAt.set(segment.y, span)
+      next += 1
+    }
+  }
 
   outgoingReads.sort((a, b) =>
     compareReadOutgoingSegmentsByGoingTo(state, a, b),
   )
 
+  // An outgoing read overlaps an incoming one only where a base or more lies
+  // between the two, which lets the bands either side of a 1 bp node share a row.
+  // It goes under one in its way that starts higher, and pushes down one that
+  // does not, with all those under that.
   const outgoingAt = new Map<number, Span>()
   currentY = startY
   outgoingReads.forEach(([readID, pathIdx]) => {
     const read = state.reads[readID]!
     const span = forwardStrandSpan(read, pathIdx, node)
+    settle(({ bottom }) => bottom + pushed > currentY + ROUNDING)
+    for (
+      let i = next;
+      i < incoming.length &&
+      incoming[i]!.top + pushed < currentY + read.width - ROUNDING;
+      i += 1
+    ) {
+      const row = incoming[i]!
+      if (basesBetween(row.span, span) < 1) {
+        if (row.top + pushed < currentY - ROUNDING) {
+          currentY = row.bottom + pushed
+        } else {
+          settle(other => other === row)
+          pushed = currentY + read.width - row.top
+        }
+      }
+    }
     read.path[pathIdx]!.y = currentY
     outgoingAt.set(currentY, span)
-    // an incoming read shares its row with one a base or more clear of it,
-    // which lets the bands either side of a 1 bp node share one
-    const incoming = incomingAt.get(currentY)
-    if (incoming === undefined || basesBetween(incoming, span) >= 1) {
-      currentY += read.width
-      maxY = Math.max(maxY, currentY)
-    } else {
-      // otherwise push down incoming reads to make place for outgoing Read
-      const moved = incomingReads.flatMap(([id, idx]) => {
-        const pushed = state.reads[id]!
-        const segment = pushed.path[idx]!
-        return segment.y !== undefined && segment.y >= currentY
-          ? [
-              {
-                segment,
-                y: segment.y,
-                held: forwardStrandSpan(pushed, idx, node),
-              },
-            ]
-          : []
-      })
-      for (const { y } of moved) {
-        incomingAt.delete(y)
-      }
-      for (const { segment, y, held } of moved) {
-        segment.y = y + read.width
-        incomingAt.set(segment.y, held)
-      }
-      currentY += read.width
-      maxY += read.width
-    }
+    currentY += read.width
   })
+  settle(() => false)
+  let maxY = Math.max(currentY, (incoming.at(-1)?.bottom ?? startY) + pushed)
 
   internalReads.sort((a, b) => compareInternalReads(state, a, b))
 
@@ -281,7 +294,7 @@ function placeReadSet(
     }
     read.path[0]!.y = currentY
     internalAt.set(currentY, span)
-    maxY = Math.max(maxY, currentY)
+    maxY = Math.max(maxY, currentY + read.width)
   })
 
   // adjust node height and move other nodes vertically down

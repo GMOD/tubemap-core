@@ -119,6 +119,30 @@ function readsDrawnOverEachOther(layout: TubeMapLayout) {
   )
 }
 
+// Reads and bands that leave a node by the same side, where both draw on
+function readsOverlappingAtANode(layout: TubeMapLayout) {
+  const ends = layout.reads.flatMap(({ id, width, path }) => {
+    const [first, last] = [path[0]!, path.at(-1)!]
+    const row = (y: number, side: string) => ({ id, side, y, end: y + width })
+    return path.length < 2
+      ? []
+      : [
+          row(first.y!, `${first.node} ${first.isForward}`),
+          row(last.y!, `${last.node} ${!last.isForward}`),
+        ]
+  })
+  return [...Map.groupBy(ends, ({ side }) => side).values()].flatMap(rows =>
+    rows
+      .toSorted((a, b) => a.y - b.y)
+      .flatMap((row, i, sorted) => {
+        const above = sorted[i - 1]
+        return above && row.y < above.end - 1e-3
+          ? [`${above.id} over ${row.id} at node ${row.side}`]
+          : []
+      }),
+  )
+}
+
 function curvesCrossingBetweenTheSamePlaces(layout: TubeMapLayout) {
   const groups = Map.groupBy(layout.shapes.curves, curve =>
     [
@@ -263,6 +287,17 @@ describe.each(seeds)('graph %i', seed => {
 
     it('keeps the order of tubes that curve between the same two places', () => {
       expect(curvesCrossingBetweenTheSamePlaces(laidOut())).toEqual([])
+    })
+
+    it('keeps the reads and bands that leave one side of a node in rows of their own', () => {
+      expect(readsOverlappingAtANode(laidOut())).toEqual([])
+      for (const { faceted } of panelsBy()) {
+        expect(
+          faceted.panels.flatMap(panel =>
+            readsOverlappingAtANode(panel.layout),
+          ),
+        ).toEqual([])
+      }
     })
 
     it('keeps the haplotypes of a column in lanes of their own', () => {

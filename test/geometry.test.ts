@@ -136,6 +136,35 @@ describe('curvePaths', () => {
     )
   }
 
+  it('draws thin tubes thin across a wide gap, however many change lanes', () => {
+    const curves = Array.from({ length: 8 }, (_, i): TrackCurve => ({
+      xStart: 0,
+      xEnd: 4000,
+      yStart: 4 * i,
+      yEnd: 900 + 4 * i,
+      width: 4,
+      id: i,
+      type: 'haplotype',
+      nodeStart: 1,
+      nodeEnd: 2,
+      orderStart: 0,
+      orderEnd: 1,
+    }))
+    for (const { path } of curvePaths(curves, 'haplotype')) {
+      const points = flattenPath(path!)
+      const next = (i: number) => points[(i + 1) % points.length]!
+      const area = points.reduce(
+        (sum, [x, y], i) => sum + (x * next(i)[1] - next(i)[0] * y) / 2,
+        0,
+      )
+      const around = points.reduce(
+        (sum, [x, y], i) => sum + Math.hypot(next(i)[0] - x, next(i)[1] - y),
+        0,
+      )
+      expect(Math.abs(area) / (around / 2)).toBeLessThan(5)
+    }
+  })
+
   it('keeps the curves of a gap clear of each other where reads leave from a base past the others', () => {
     expect(sharedCells([0, 10, 20, 30, 97, 98], []).filter(n => n > 2)).toEqual(
       [],

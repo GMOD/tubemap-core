@@ -1,12 +1,12 @@
 {
-  "bounds": {"minX":0,"maxX":2359.857142857143,"minY":10,"maxY":353},
+  "bounds": {"minX":0,"maxX":2359.857142857143,"minY":10,"maxY":360},
   "maxOrder": 2,
   "trackForRuler": "17",
   "coarsened": null,
   "nodes": [
-    {"name":"1","order":0,"x":20,"y":20,"pixelWidth":806,"contentHeight":225},
+    {"name":"1","order":0,"x":20,"y":20,"pixelWidth":806,"contentHeight":232},
     {"name":"11","order":1,"x":877.4285714285714,"y":20,"pixelWidth":0,"contentHeight":127},
-    {"name":"13","order":2,"x":928.8571428571429,"y":20,"pixelWidth":1411,"contentHeight":323}
+    {"name":"13","order":2,"x":928.8571428571429,"y":20,"pixelWidth":1411,"contentHeight":330}
   ],
   "tracks": [
     {"id":30,"type":"read","width":7,"reverse":false},

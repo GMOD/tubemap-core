@@ -46,7 +46,8 @@ const MAX_SPREAD = 0.8
 // A shallow curve needs none. The reference takes what it needs first, so its
 // line stays legible where a wide tube shares its gap. Groups of more than five
 // keep at least sequenceTubeMap's 0.4 in all, which stops their curves
-// crossing at one x.
+// crossing at one x, but no curve more than draws it at its own width: 0.4 of a
+// gap thousands of px wide drew a 4 px tube 99 px thick.
 function spreads(
   group: readonly TrackCurve[],
   groupSpan: number,
@@ -57,12 +58,13 @@ function spreads(
     return group.map(() => 0)
   }
   const floor = group.length > 5 ? 0.4 / group.length : 0
+  const steepSpan = STEEP_SHARE * span
   const wanted = group.map(c => {
     const rise = Math.abs(c.yEnd - c.yStart)
     const across =
       (rise / Math.hypot(rise, span)) *
-      Math.min(c.width, MAX_SPREAD * STEEP_SHARE * span)
-    return Math.max(floor, across / (STEEP_SHARE * span))
+      Math.min(c.width, MAX_SPREAD * steepSpan)
+    return Math.max(Math.min(floor, c.width / steepSpan), across / steepSpan)
   })
   const sum = (pick: (c: TrackCurve) => boolean) =>
     wanted.reduce((total, w, i) => total + (pick(group[i]!) ? w : 0), 0)

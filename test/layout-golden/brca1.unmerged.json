@@ -4,7 +4,7 @@
   "trackForRuler": "17",
   "coarsened": null,
   "nodes": [
-    {"name":"1","order":0,"x":20,"y":20,"pixelWidth":428,"contentHeight":281},
+    {"name":"1","order":0,"x":20,"y":20,"pixelWidth":428,"contentHeight":288},
     {"name":"2","order":1,"x":488,"y":20,"pixelWidth":0,"contentHeight":260},
     {"name":"4","order":2,"x":540,"y":20,"pixelWidth":25,"contentHeight":281},
     {"name":"5","order":3,"x":613,"y":20,"pixelWidth":0,"contentHeight":267},
@@ -19,7 +19,7 @@
     {"name":"19","order":12,"x":1698.1797632294845,"y":20,"pixelWidth":0,"contentHeight":267},
     {"name":"21","order":13,"x":1784.6555633839735,"y":20,"pixelWidth":529,"contentHeight":449},
     {"name":"22","order":14,"x":2357.6555633839735,"y":20,"pixelWidth":0,"contentHeight":337},
-    {"name":"24","order":15,"x":2397.6555633839735,"y":20,"pixelWidth":563,"contentHeight":358}
+    {"name":"24","order":15,"x":2397.6555633839735,"y":20,"pixelWidth":563,"contentHeight":365}
   ],
   "tracks": [
     {"id":22,"type":"read","width":7,"reverse":false},

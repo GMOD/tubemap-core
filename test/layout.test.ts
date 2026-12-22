@@ -899,6 +899,17 @@ describe('layoutTubeMap', () => {
       expect(beside(read(12, ['2'], 6, 12))).toBe(2)
     })
 
+    it('makes a node as tall as the reads inside it reach', () => {
+      const layout = layoutTubeMap(chain, reference, [
+        read(10, ['2'], 2, 12),
+        read(11, ['2'], 4, 14),
+      ])!
+      const two = layout.nodes[layout.nodeMap.get('2')!]!
+      expect(two.y + two.contentHeight).toBe(
+        maxOf(layout.reads.map(r => r.path[0]!.y! + r.width)),
+      )
+    })
+
     it('draws a read that aligns no base where it stands', () => {
       const layout = layoutTubeMap(chain, reference, [read(10, ['2'], 6, 6)])!
       expect(layout.shapes.rectangles.filter(r => r.id === 10)).toHaveLength(1)
@@ -1486,6 +1497,48 @@ describe('layoutTubeMap', () => {
         coarsened: layout.banded.tubes,
       }
     }
+
+    // node 2 is left by its right end by a wide band and a thin one, and entered
+    // there by the band of a walk that turns
+    it('keeps bands of unlike widths off each other where they meet a node', () => {
+      const alt = (id: number, count: number, sequence: string[]) => ({
+        id,
+        name: `h${id}`,
+        count,
+        sequence,
+        sourceTrackID: 0,
+      })
+      const layout = layoutTubeMap(
+        nodes,
+        [
+          alt(0, 1, ['1', '2', '3', '4']),
+          alt(1, 90, ['1', '2', '3', '4']),
+          alt(2, 9, ['1', '2', '4']),
+          alt(3, 30, ['1', '3', '-2', '4']),
+          alt(4, 4, ['1', '-2', '3']),
+        ],
+        [],
+        { tubes: { stat: 'band' } },
+      )!
+      const two = layout.nodeMap.get('2')
+      const rightEnd = layout.reads
+        .flatMap(({ path, width }) => [
+          { segment: path[0]!, forward: true, width },
+          { segment: path.at(-1)!, forward: false, width },
+        ])
+        .filter(
+          ({ segment, forward }) =>
+            segment.node === two && segment.isForward === forward,
+        )
+        .toSorted((a, b) => a.segment.y! - b.segment.y!)
+      expect(rightEnd.length).toBeGreaterThan(2)
+      for (const [i, { segment }] of rightEnd.slice(1).entries()) {
+        const above = rightEnd[i]!
+        expect(segment.y!).toBeGreaterThanOrEqual(
+          above.segment.y! + above.width - 1e-6,
+        )
+      }
+    })
 
     it('counts a haplotype once on an edge it loops back over, and sizes the band by its crossings', () => {
       const looping: InputTrack = {
