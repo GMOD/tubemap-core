@@ -1,3 +1,9 @@
+## [7.1.0](https://github.com/GMOD/tubemap-core/compare/v7.0.0...v7.1.0) (2026-12-22)
+
+### Other Changes
+
+- A node's box is 9 px outside its tubes again where nodes are a base per character, from 5 in 7.0.0, whose edge ran through the bases pantubemap and ggtubemap write across its top; nodes and columns lie 8 px further apart there, and maps of any other width are as they were. Each node says how far its box reaches as pad, for hosts that hit-test it ([bf4cac1](https://github.com/GMOD/tubemap-core/commit/bf4cac12cf6c19ac9754259b796af3adfcb15611))
+
 ## [7.0.0](https://github.com/GMOD/tubemap-core/compare/v6.3.0...v7.0.0) (2026-12-22)
 
 ### Documentation
