@@ -7,7 +7,7 @@ folds every variant under a size into the reference and writes what is left as a
 coarse tier. The tier states the graph's nodes and links and no walks, so
 `linkTracks` makes the tubes from the links.
 
-![8 Mb of GRCh38 chr17 around MAPT, from the human coarse tier: the reference runs straight along the top and the changes of 10 kb or more hang under it as tubes, an insertion through a node of its own and a deletion as a lane under what it skips, short ones inside long ones](coarse-tier.png)
+![8 Mb of GRCh38 chr17 around MAPT, from the human coarse tier: the reference is a straight line and the changes of 10 kb or more are tubes, a deletion as a lane over what it skips and an insertion under the line through a node of its own](coarse-tier.png)
 
 ```ts
 import { GfaTabixFile } from '@gmod/gfa-tabix'
@@ -73,7 +73,8 @@ const layout = layoutTubeMap(
 - Where alleles branch, a tube goes the first way the links state and another
   draws what is left, from the edge of the node they part at. **A tube is not a
   haplotype**: the tier does not say who carries what
-- A tube passes the columns it skips in one lane under them, inside any longer
+- A tube that only skips reference passes over it, and one with nodes of its own
+  under it. Either passes the columns it skips in one lane, inside any longer
   skip
 - An inversion is two links, into the far end of the stretch and out of the near
   one, and draws as two tubes that turn around at its ends

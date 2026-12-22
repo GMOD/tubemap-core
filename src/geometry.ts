@@ -4,6 +4,7 @@
 // flattenPath turns either into points for a renderer that fills polygons.
 import { groupBy } from './groupBy.ts'
 import { maxOf, minOf } from './minMax.ts'
+import { NODE_PAD } from './spacing.ts'
 
 import type { Node, TrackCurve, TrackType } from './types.ts'
 
@@ -209,53 +210,23 @@ export function flattenPath(d: string, steps = 16): [number, number][] {
   return points
 }
 
-// A node's outline: a rounded box 9 units outside the node's x extent and its
+// A node's outline: a rounded box NODE_PAD px outside the node's x extent and its
 // content height, the tracks through it inside.
-export function nodeOutlinePath(node: Node): string {
-  // top left arc
-  let d = `M ${node.x - 9} ${node.y} Q ${node.x - 9} ${node.y - 9} ${
-    node.x
-  } ${node.y - 9}`
-  let x = node.x
-  let y = node.y - 9
-
-  // top straight
-  if (node.pixelWidth > 0) {
-    x += node.pixelWidth
-    d += ` L ${x} ${y}`
-  }
-
-  // top right arc
-  d += ` Q ${x + 9} ${y} ${x + 9} ${y + 9}`
-  x += 9
-  y += 9
-
-  // right straight
-  if (node.contentHeight > 0) {
-    y += node.contentHeight
-    d += ` L ${x} ${y}`
-  }
-
-  // bottom right arc
-  d += ` Q ${x} ${y + 9} ${x - 9} ${y + 9}`
-  x -= 9
-  y += 9
-
-  // bottom straight
-  if (node.pixelWidth > 0) {
-    x -= node.pixelWidth
-    d += ` L ${x} ${y}`
-  }
-
-  // bottom left arc
-  d += ` Q ${x - 9} ${y} ${x - 9} ${y - 9}`
-  x -= 9
-  y -= 9
-
-  // left straight
-  if (node.contentHeight > 0) {
-    y -= node.contentHeight
-    d += ` L ${x} ${y}`
-  }
-  return d
+export function nodeOutlinePath({
+  x,
+  y,
+  pixelWidth,
+  contentHeight,
+}: Node): string {
+  const right = x + pixelWidth
+  const bottom = y + contentHeight
+  const [outLeft, outRight] = [x - NODE_PAD, right + NODE_PAD]
+  const [outTop, outBottom] = [y - NODE_PAD, bottom + NODE_PAD]
+  return [
+    `M ${outLeft} ${y} Q ${outLeft} ${outTop} ${x} ${outTop}`,
+    `L ${right} ${outTop} Q ${outRight} ${outTop} ${outRight} ${y}`,
+    `L ${outRight} ${bottom} Q ${outRight} ${outBottom} ${right} ${outBottom}`,
+    `L ${x} ${outBottom} Q ${outLeft} ${outBottom} ${outLeft} ${bottom}`,
+    `L ${outLeft} ${y}`,
+  ].join(' ')
 }

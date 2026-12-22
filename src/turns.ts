@@ -1,6 +1,7 @@
 // How far beside its column each turn reaches, where a tube comes back through
 // the column it has just left
 import { maxOf } from './minMax.ts'
+import { TURN_ROOM } from './spacing.ts'
 
 import type { LayoutState } from './state.ts'
 import type { Segment } from './types.ts'
@@ -12,9 +13,9 @@ interface Turn {
   bottom: number
 }
 
-// The turns of a drawing. `slots` has the slot of each by the segment it leads
-// to, counting out from the column, and `left` and `right` the px each column's
-// turns take beside it, which its lane changes keep clear of.
+// The turns of a drawing: `slots` has the slot of each by the segment it leads
+// to, counting out from the column, and `left` and `right` how many each column
+// has on that side
 export interface Turns {
   slots: Map<Segment, number>
   left: number[]
@@ -25,11 +26,11 @@ export const SLOT_PX = 10
 // px between the rows of two turns that share a slot
 const CLEAR = 2
 
-// One turn alone stays within the room any gap has
-const reach = (slots: readonly number[]) =>
-  slots.length === 0 || maxOf(slots) === 0
-    ? 0
-    : SLOT_PX * (maxOf(slots) + 1) + 12
+// The px beside a column that lane changes leave to so many slots of turns. One
+// alone draws within the least gap there is, across the lane changes.
+export function turnReach(slots: number): number {
+  return slots < 2 ? 0 : SLOT_PX * slots + TURN_ROOM
+}
 
 // The nearest slot to the column for each turn that is outside every turn within
 // its own rows and shares no row with another in it. Turns cross only where
@@ -81,7 +82,7 @@ export function placeTurns({ tracks, maxOrder }: LayoutState): Turns {
     placed.forEach((slot, segment) => {
       slots.set(segment, slot)
     })
-    return reach([...placed.values()])
+    return placed.size === 0 ? 0 : maxOf(placed.values()) + 1
   }
   return { slots, left: left.map(place), right: right.map(place) }
 }

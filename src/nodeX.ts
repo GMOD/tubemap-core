@@ -1,17 +1,17 @@
 // Each node's width, its x, and the x of a base within it
 import { DEFAULT_CHAR_WIDTH } from './config.ts'
+import { maxOf } from './minMax.ts'
+import { COLUMN_GAP, TURN_ROOM, WIDE_ROOM } from './spacing.ts'
 import { compareNodesByOrder } from './state.ts'
+import { turnReach } from './turns.ts'
 
 import type { LayoutState } from './state.ts'
 import type { Node } from './types.ts'
 
-// The least px between a column and the next
-const MIN_GAP = 40
-
 // calculates the concrete values for the nodes' x-coordinates
 export function generateNodeXCoords(state: LayoutState): void {
   let currentX = 0
-  let nextX = MIN_GAP / 2
+  let nextX = 20
   let currentOrder = -1
   const sortedNodes = state.nodes.slice()
   sortedNodes.sort(compareNodesByOrder)
@@ -24,7 +24,7 @@ export function generateNodeXCoords(state: LayoutState): void {
         currentX = nextX + extra[node.order]!
       }
       node.x = currentX
-      nextX = Math.max(nextX, currentX + MIN_GAP + node.pixelWidth)
+      nextX = Math.max(nextX, currentX + COLUMN_GAP + node.pixelWidth)
     }
   })
 }
@@ -44,23 +44,30 @@ function riseExtra(rise: number): number {
 
 // The px each column's gap to the one before it takes over the least: room for
 // the turns on both sides of it, and between them for its steepest lane change
+// and for the widest tube that changes lanes, which a short gap would draw thin
 function extraGaps({ tracks, turns, maxOrder }: LayoutState): number[] {
   const rises = new Array<number>(maxOrder + 1).fill(0)
-  for (const { path } of tracks) {
+  const widest = new Array<number>(maxOrder + 1).fill(0)
+  for (const { path, width } of tracks) {
     path.forEach((segment, i) => {
       const before = path[i - 1]
       if (before !== undefined && before.order !== segment.order) {
         const gap = Math.max(segment.order, before.order)
-        rises[gap] = Math.max(
-          rises[gap]!,
-          Math.abs((segment.y ?? 0) - (before.y ?? 0)),
-        )
+        const rise = Math.abs((segment.y ?? 0) - (before.y ?? 0))
+        rises[gap] = Math.max(rises[gap]!, rise)
+        widest[gap] = Math.max(widest[gap]!, Math.min(rise, width))
       }
     })
   }
-  return rises.map(
-    (rise, i) => turns.left[i]! + (turns.right[i - 1] ?? 0) + riseExtra(rise),
-  )
+  return rises.map((rise, i) => {
+    const slots = [turns.left[i]!, turns.right[i - 1] ?? 0]
+    return (
+      riseExtra(rise) +
+      Math.min(widest[i]! / 2, WIDE_ROOM) +
+      slots.reduce((sum, count) => sum + turnReach(count), 0) +
+      (maxOf(slots) > 0 ? TURN_ROOM : 0)
+    )
+  })
 }
 
 // returns the x coordinate (in pixels) of (the left side) of the given base

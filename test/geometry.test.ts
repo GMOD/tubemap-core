@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import { layoutTubeMap } from '../src/layout.ts'
 import { maxOf, minOf } from '../src/minMax.ts'
+import { NODE_PAD } from '../src/spacing.ts'
 import { narrowestShare } from './appearance.ts'
 
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
@@ -70,14 +71,17 @@ describe('flattenPath', () => {
 })
 
 describe('nodeOutlinePath', () => {
-  it('reaches 9 px past a node’s extent, however narrow a value draws it', () => {
+  it('reaches NODE_PAD px past a node’s extent, however narrow a value draws it', () => {
     for (const value of [0, 6, 20]) {
       const layout = layoutTubeMap(nodes, tracks, [], {
         nodes: { encoding: { width: { value } } },
       })!
       const node = layout.nodes[1]!
       const xs = flattenPath(nodeOutlinePath(node)).map(([x]) => x)
-      expect([minOf(xs), maxOf(xs)]).toEqual([node.x - 9, node.x + value + 9])
+      expect([minOf(xs), maxOf(xs)]).toEqual([
+        node.x - NODE_PAD,
+        node.x + value + NODE_PAD,
+      ])
     }
   })
 })

@@ -1,5 +1,6 @@
 // The haplotypes' lanes: which tube is over which in each column, and each one's y
 import { joinedLeft, orderLanes } from './laneOrder.ts'
+import { NODE_GAP, TUBE_GAP } from './spacing.ts'
 import { isForwardIndex } from './strand.ts'
 
 import type {
@@ -67,10 +68,10 @@ export function basicPath(state: LayoutState, track: Track): Segment[] {
 // gap lie edge to edge, but for two turns of one tube.
 function spaceBetween(above: LaneBlock, below: LaneBlock): number {
   if (below.node !== null) {
-    return above.node === null ? 15 : 25
+    return above.node === null ? TUBE_GAP : NODE_GAP
   }
   const turns = above.tubes.at(-1)!.track === below.tubes[0]!.track
-  return (above.node === null ? 0 : 15) + (turns ? 10 : 0)
+  return (above.node === null ? 0 : TUBE_GAP) + (turns ? 10 : 0)
 }
 
 // A shift a tube wants, and how much it counts: the tube's width

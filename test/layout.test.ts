@@ -22,6 +22,7 @@ import {
 } from '../src/layout.ts'
 import { maxOf, minOf } from '../src/minMax.ts'
 import { readMismatches } from '../src/mismatches.ts'
+import { COLUMN_GAP } from '../src/spacing.ts'
 
 import type {
   NodeWidth,
@@ -1127,7 +1128,7 @@ describe('layoutTubeMap', () => {
       }
     })
     const room = (rise: number) =>
-      40 + (rise <= 35 ? rise / 1.75 : 20 * Math.sqrt(rise / 35))
+      COLUMN_GAP + (rise <= 35 ? rise / 1.75 : 20 * Math.sqrt(rise / 35))
     const steps = layout.tracks.flatMap(track =>
       track.path.slice(1).flatMap((to, i) => {
         const from = track.path[i]!

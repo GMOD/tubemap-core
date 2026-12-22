@@ -5,7 +5,7 @@
     <title>Coarse-tier tube maps</title>
     <meta
       name="claude:search"
-      content="Pangenome graphs of whole chromosomes and multi-megabase regions drawn as tube maps, in the style of a transit map: the reference genome is a straight black line and each large structural variant is a coloured tube hanging under it. Pick a region from the tabs, change the size, and point at a tube to read what it changes."
+      content="Pangenome graphs of whole chromosomes and multi-megabase regions drawn as tube maps, in the style of a transit map: the reference genome is a straight black line and each large structural variant is a coloured tube over or under it. Pick a region from the tabs, change the size, and point at a tube to read what it changes."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link
@@ -209,7 +209,8 @@
         <p>
           Each figure is a pangenome graph with every small variant folded away.
           The reference is the straight line, and the large changes that are
-          left hang under it as tubes.
+          left are tubes, over it where they skip some of it and under it where
+          they bring sequence.
         </p>
         <nav id="tabs" aria-label="Figures"></nav>
       </div>
@@ -240,8 +241,7 @@
         <p>
           <b>A tube is not a genome.</b> The coarse tier lists a graph's nodes
           and links, not who carries them, so where alleles branch the drawing
-          picks a way through. A long skip runs under everything it skips,
-          inside any longer one.
+          picks a way through.
         </p>
         <p id="source"></p>
       </footer>

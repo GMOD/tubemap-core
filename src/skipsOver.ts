@@ -1,12 +1,10 @@
 // The bands and links that skip along a lone reference. They are drawn over it,
 // so that they keep clear of the alleles and reads that hang under it.
 import { compareRanks, placePassingLanes } from './passingLanes.ts'
+import { PASSING_GAP } from './spacing.ts'
 
 import type { LayoutState } from './state.ts'
 import type { Segment, Track } from './types.ts'
-
-// px between a skip and the nodes it passes over
-const MARGIN = 10
 
 const endsOf = ({ path }: Track): [Segment, Segment] => [path[0]!, path.at(-1)!]
 
@@ -74,7 +72,7 @@ export function placeSkipsOver(
   }
   state.nodes.forEach(({ order, y }) => {
     if (order >= 0) {
-      cover(order, MARGIN - y)
+      cover(order, PASSING_GAP - y)
     }
   })
   for (const { order, y } of state.tracks.flatMap(({ path }) => path)) {

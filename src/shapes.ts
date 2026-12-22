@@ -2,7 +2,8 @@
 // box around them all
 import { maxOf, minOf } from './minMax.ts'
 import { clampedXCoordinateOfBaseWithinNode } from './nodeX.ts'
-import { SLOT_PX } from './turns.ts'
+import { NODE_PAD } from './spacing.ts'
+import { SLOT_PX, turnReach } from './turns.ts'
 
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
 import type { ImageBounds, Segment, Track } from './types.ts'
@@ -40,6 +41,9 @@ function compareTrackByInitialOrdering(trackA: Track, trackB: Track): number {
 // Tracks enter and leave a node this far outside it horizontally
 const NODE_HORIZONTAL_SLACK = 20
 
+// How far a node's outline and its stroke reach past the node
+const OUTLINE = NODE_PAD + 1
+
 // The box around every node outline and track shape. A turnaround's corners
 // reach as far out as its vertical rectangles draw, a px past their xEnd, so
 // the rectangles and curves stand in for them.
@@ -65,15 +69,15 @@ export function getImageDimensions(state: LayoutState): ImageBounds {
 
   state.nodes.forEach((node: MaybeUnplacedNode) => {
     if (node.x !== undefined) {
-      bounds.minX = Math.min(bounds.minX, node.x - 9)
+      bounds.minX = Math.min(bounds.minX, node.x - OUTLINE)
       bounds.maxX = Math.max(
         bounds.maxX,
         node.x + NODE_HORIZONTAL_SLACK + node.pixelWidth,
       )
     }
     if (node.y !== undefined) {
-      bounds.minY = Math.min(bounds.minY, node.y - 10)
-      bounds.maxY = Math.max(bounds.maxY, node.y + node.contentHeight + 10)
+      bounds.minY = Math.min(bounds.minY, node.y - OUTLINE)
+      bounds.maxY = Math.max(bounds.maxY, node.y + node.contentHeight + OUTLINE)
     }
   })
 
@@ -141,7 +145,9 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
       seg.isForward ? orderEndX[seg.order]! : orderStartX[seg.order]!
     // px a lane change starts or ends past a column, clear of the turns there
     const clear = (order: number, right: boolean) =>
-      right ? state.turns.right[order]! : -state.turns.left[order]!
+      right
+        ? turnReach(state.turns.right[order]!)
+        : -turnReach(state.turns.left[order]!)
     const beyond = (isForward: boolean, xs: readonly number[]) =>
       isForward ? maxOf(xs) : minOf(xs)
     const band = state.bandMeta.has(id)

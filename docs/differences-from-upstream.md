@@ -175,6 +175,10 @@ headless rendering) are in its
   changes end short of the turns beside a column, where upstream runs one over
   the other. Crossings at the turns of an HPRC chr14 inversion go from 3,905 to
   1,803
+- A node's box is drawn 5 px outside its tubes (`NODE_PAD`), nodes of a column
+  lie 14 px apart and columns 28 px, where upstream has 9, 25 and 40. A gap
+  takes up to 12 px more where a wide tube changes lanes, so curves draw no
+  thinner. An HPRC NEGR1 window goes from 1,833 to 1,205 px tall
 - Column gaps grow with the square root of a lane change's rise past 35 px, so
   one long jump no longer sets its whole column's width. The viewer draws
   hprc-chrM 29% narrower as a result (`8be2cec`)

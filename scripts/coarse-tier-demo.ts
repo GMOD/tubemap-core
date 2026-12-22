@@ -220,14 +220,14 @@ function figure({ file, tab, note }: (typeof FIGURES)[number]) {
     tubes: kinds.map(({ kind, text }) => [kind, text]),
     pieces,
     nodes: placed.map(node => {
-      const { sequenceLength, start } = nodeOf.get(node.name)!
+      const { start, refName } = nodeOf.get(node.name)!
       const isReference = onReference.has(node.name)
       return [
         Math.round(node.x),
         node.pixelWidth,
         Math.round(node.y + node.contentHeight + 10),
         isReference ? start : -1,
-        `${bp(isReference ? node.sequenceLength : sequenceLength)} ${isReference ? `of ${contig} from ${at(start)}` : `from ${nodeOf.get(node.name)!.refName}`}`,
+        `${bp(node.sequenceLength)} ${isReference ? `of ${contig} from ${at(start)}` : `from ${refName}`}`,
         rounded(nodeOutlinePath(node)),
       ]
     }),

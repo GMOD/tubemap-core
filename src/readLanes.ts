@@ -4,6 +4,7 @@ import { groupBy } from './groupBy.ts'
 import { budgeBelow, basicPath } from './lanes.ts'
 import { compareRanks, laneRank, placePassingLanes } from './passingLanes.ts'
 import { placeSkipsOver, skipsAlongReference } from './skipsOver.ts'
+import { NODE_GAP, PASSING_GAP } from './spacing.ts'
 import { compareNodesByOrder } from './state.ts'
 
 import type { LayoutState, MaybeUnplacedNode, MaybeUnset } from './state.ts'
@@ -31,7 +32,7 @@ export function generateReadOnlyNodeAttributes(state: LayoutState): void {
 
   state.nodes.forEach((node: MaybeUnplacedNode, i) => {
     if (node.order >= 0 && node.y === undefined) {
-      node.y = (orderY.get(node.order) ?? 0) + 25
+      node.y = (orderY.get(node.order) ?? 0) + NODE_GAP
       node.contentHeight = 0
       orderY.set(node.order, node.y)
       state.nodesPerOrder[node.order]!.push(i)
@@ -424,7 +425,7 @@ function calculateBottomY(state: LayoutState): number[] {
     if (node.y !== undefined) {
       bottomY[node.order] = Math.max(
         bottomY[node.order]!,
-        node.y + node.contentHeight + 20,
+        node.y + node.contentHeight + PASSING_GAP,
       )
     }
   })
