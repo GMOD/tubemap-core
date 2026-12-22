@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":4,"maxX":5178.460360314541,"minY":-20,"maxY":7164},
+  "bounds": {"minX":4,"maxX":5029.960360314541,"minY":-20,"maxY":7164},
   "panels": [
     {"facet":{"field":"sample","key":"HG00438"},"readCount":0,"haplotypeCount":1,"offsetY":0},
     {"facet":{"field":"sample","key":"HG00621"},"readCount":0,"haplotypeCount":1,"offsetY":164},

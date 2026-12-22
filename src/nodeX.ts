@@ -1,7 +1,7 @@
 // Each node's width, its x, and the x of a base within it
 import { DEFAULT_CHAR_WIDTH } from './config.ts'
 import { maxOf } from './minMax.ts'
-import { TURN_ROOM, WIDE_ROOM } from './spacing.ts'
+import { TURN_ROOM } from './spacing.ts'
 import { compareNodesByOrder } from './state.ts'
 import { turnReach } from './turns.ts'
 
@@ -46,7 +46,7 @@ function riseExtra(rise: number): number {
 // The px each column's gap to the one before it takes over the least: room for
 // the turns on both sides of it, and between them for its steepest lane change
 // and for the widest tube that changes lanes, which a short gap would draw thin
-function extraGaps({ tracks, turns, maxOrder }: LayoutState): number[] {
+function extraGaps({ tracks, turns, maxOrder, config }: LayoutState): number[] {
   const rises = new Array<number>(maxOrder + 1).fill(0)
   const widest = new Array<number>(maxOrder + 1).fill(0)
   for (const { path, width } of tracks) {
@@ -64,7 +64,7 @@ function extraGaps({ tracks, turns, maxOrder }: LayoutState): number[] {
     const slots = [turns.left[i]!, turns.right[i - 1] ?? 0]
     return (
       riseExtra(rise) +
-      Math.min(widest[i]! / 2, WIDE_ROOM) +
+      Math.min(widest[i]! / 2, config.spacing.wideRoom) +
       slots.reduce((sum, count) => sum + turnReach(count), 0) +
       (maxOf(slots) > 0 ? TURN_ROOM : 0)
     )

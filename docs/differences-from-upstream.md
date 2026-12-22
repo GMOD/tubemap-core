@@ -177,8 +177,8 @@ headless rendering) are in its
   1,803
 - A node's box is drawn 5 px outside its tubes (`NODE_PAD`), nodes of a column
   lie 14 px apart and columns 28 px, where upstream has 9, 25 and 40. A gap
-  takes up to 12 px more where a wide tube changes lanes, so curves draw no
-  thinner. An HPRC NEGR1 window goes from 1,833 to 1,205 px tall
+  where a wide tube changes lanes takes up to upstream's 40 px, so curves draw
+  no thinner. An HPRC NEGR1 window goes from 1,833 to 1,205 px tall
 - Where nodes are a base per character the box stays 9 px outside its tubes, as
   upstream's does, since hosts write the bases across its top, and nodes and
   columns lie 8 px further apart than above. Each node says which it has as

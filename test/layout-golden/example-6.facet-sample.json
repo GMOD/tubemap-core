@@ -1,5 +1,5 @@
 {
-  "bounds": {"minX":4,"maxX":4085.3238107017287,"minY":-42,"maxY":492},
+  "bounds": {"minX":4,"maxX":4022.3238107017287,"minY":-42,"maxY":492},
   "panels": [
     {"facet":{"field":"sample_name","key":"S1"},"readCount":3,"offsetY":0},
     {"facet":{"field":"sample_name","key":"S2"},"readCount":2,"offsetY":283}

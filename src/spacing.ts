@@ -13,10 +13,10 @@ export const LETTERED_NODE_PAD = 9
 // The least between two columns
 export const COLUMN_GAP = 28
 
-// What a gap takes over COLUMN_GAP: half the width of the widest tube that
-// changes lanes in it, up to WIDE_ROOM, and TURN_ROOM where a tube turns around
-// in it
-export const WIDE_ROOM = 12
+// What a gap takes over the least: half the width of the widest tube that changes
+// lanes in it, until the two come to WIDE_COLUMN_GAP, and TURN_ROOM where a tube
+// turns around in it
+const WIDE_COLUMN_GAP = 40
 export const TURN_ROOM = 12
 
 export interface Spacing {
@@ -28,6 +28,8 @@ export interface Spacing {
   // From a node to the reads and bands that pass it, over or under
   passingGap: number
   columnGap: number
+  // The most a gap takes for the widest tube that changes lanes in it
+  wideRoom: number
   // How far a haplotype runs on past the node it ends in, short of one that ends
   // across the least gap
   endStub: number
@@ -42,6 +44,7 @@ export function spacingAround(nodePad: number): Spacing {
     tubeGap: nodePad + 4,
     passingGap: 2 * nodePad,
     columnGap,
+    wideRoom: WIDE_COLUMN_GAP - columnGap,
     endStub: columnGap / 2 - 2,
   }
 }
