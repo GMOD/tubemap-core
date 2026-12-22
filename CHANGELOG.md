@@ -1,3 +1,13 @@
+## [8.0.0](https://github.com/GMOD/tubemap-core/compare/v7.1.1...v8.0.0) (2026-12-22)
+
+### Features
+
+- **BREAKING** Each tube that turns around is one path in shapes.turns, in place of shapes.corners and shapes.verticalRectangles, which drew it in five pieces. A turn is as wide all the way round as its tube, where it was 7 px at most and a 60 px band ran through a neck, and turns that ring each other bend about one centre, where a stack of 7 px corners met in a mitre. Maps with wide turns draw wider, banded ones by up to a quarter at ordinary sizes; maps where nothing turns are as they were ([6b09278](https://github.com/GMOD/tubemap-core/commit/6b09278cfb7d8038b4e9c51e8dc5579c03dae056))
+
+### Other Changes
+
+- A band leaves and enters a node at the node's own edge, where in a column of wider nodes it stopped at a narrow one and began again at the column's edge, so haplotypes seemed to end: at GSTM1 bands broke off beside every short allele ([6ef2c62](https://github.com/GMOD/tubemap-core/commit/6ef2c62974f566125bc27055f2e3d07638fe458e))
+
 ## [7.1.1](https://github.com/GMOD/tubemap-core/compare/v7.1.0...v7.1.1) (2026-12-22)
 
 ### Other Changes
