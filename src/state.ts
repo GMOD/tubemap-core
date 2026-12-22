@@ -3,7 +3,7 @@ import { forward, isReverse } from './strand.ts'
 
 import type { LayoutConfig } from './config.ts'
 import type { Part, TopologyHost, TopologySpec } from './spec.ts'
-import type { LayoutNode, Track, TrackShapes } from './types.ts'
+import type { LayoutNode, Segment, Track, TrackShapes } from './types.ts'
 
 // Node and Track declare some fields that not every entry gets: layout places
 // only the nodes a track or read reaches, and a normal read has no width until
@@ -60,20 +60,20 @@ export interface TubeMapTopology {
   trackForRuler: string | undefined
 }
 
-// One track's segment in an order slot, and where its lane would ideally go
-export interface SegmentAssignment {
-  trackID: number
-  segmentID: number
-  idealLane?: number | undefined
-  idealY?: number | null | undefined
+// One haplotype's segment in a column, with the segment it comes from in the
+// column to its left and the one it goes to in the column to its right
+export interface TubeSegment {
+  track: Track
+  segment: Segment
+  left: Segment | undefined
+  right: Segment | undefined
 }
 
-// The segments of one order slot that visit one node, or a single segment
-// passing or turning in a gap when `node` is null
-export interface NodeAssignment {
+// The segments of one column that visit one node, or a single segment passing
+// or turning in a gap when `node` is null
+export interface LaneBlock {
   node: number | null
-  tracks: SegmentAssignment[]
-  idealLane?: number | undefined
+  tubes: TubeSegment[]
 }
 
 function emptyTrackShapes(): TrackShapes {
@@ -100,8 +100,8 @@ export interface LayoutState {
   nodesPerOrder: number[][]
   // generateNodeOrder's scratch, by node index; undefined until assigned.
   nodeOrders: (number | undefined)[]
-  // Lane assignments for tracks (not reads), one list per order slot.
-  assignments: NodeAssignment[][]
+  // The haplotypes' lanes (not the reads'), top to bottom in each order slot.
+  columns: LaneBlock[][]
   extraLeft: number[]
   extraRight: number[]
   // horizontal order of the rightmost node
@@ -120,7 +120,7 @@ export function emptyState(config: LayoutConfig): LayoutState {
     nodeMap: new Map(),
     nodesPerOrder: [],
     nodeOrders: [],
-    assignments: [],
+    columns: [],
     extraLeft: [],
     extraRight: [],
     maxOrder: -1,

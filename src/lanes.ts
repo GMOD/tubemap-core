@@ -1,11 +1,12 @@
 // The haplotypes' lanes: which tube is over which in each column, and each one's y
+import { orderLanes, segmentBeside } from './laneOrder.ts'
 import { isForwardIndex } from './strand.ts'
 
 import type {
+  LaneBlock,
   LayoutState,
-  NodeAssignment,
-  SegmentAssignment,
   TopologyTrack,
+  TubeSegment,
 } from './state.ts'
 import type { LayoutNode, Segment, Track } from './types.ts'
 
@@ -62,136 +63,14 @@ export function basicPath(state: LayoutState, track: Track): Segment[] {
   return path
 }
 
-// Gather each order slot's segments, those visiting one node together, then
-// sweep left to right giving every segment a lane
-export function generateLaneAssignment(state: LayoutState): void {
-  state.assignments = Array.from({ length: state.maxOrder + 1 }, () => [])
-  const byNode = new Map<number, NodeAssignment>()
-  state.tracks.forEach((track, trackID) => {
-    track.path = basicPath(state, track)
-    track.path.forEach(({ order, node }, segmentID) => {
-      const segment: SegmentAssignment = { trackID, segmentID }
-      const existing = node === null ? undefined : byNode.get(node)
-      if (existing === undefined) {
-        const assignment: NodeAssignment = { node, tracks: [segment] }
-        state.assignments[order]!.push(assignment)
-        if (node !== null) {
-          byNode.set(node, assignment)
-        }
-      } else {
-        existing.tracks.push(segment)
-      }
-    })
-  })
-
-  for (let i = 0; i <= state.maxOrder; i += 1) {
-    generateSingleLaneAssignment(state, state.assignments[i]!, i)
+// The px between two blocks of a column, one over the other. Tubes passing in a
+// gap lie edge to edge, but for two turns of one tube.
+function spaceBetween(above: LaneBlock, below: LaneBlock): number {
+  if (below.node !== null) {
+    return above.node === null ? 15 : 25
   }
-}
-
-// looks at assignment and sets idealY and idealLane by looking at where the tracks come from
-function getIdealLanesAndCoords(
-  state: LayoutState,
-  assignment: NodeAssignment[],
-  order: number,
-): void {
-  assignment.forEach(node => {
-    let laneSum = 0
-    node.tracks.forEach(track => {
-      const from = segmentToTheLeft(
-        state.tracks[track.trackID]!.path,
-        track.segmentID,
-        order - 1,
-      )
-      track.idealLane = from === undefined ? track.trackID : from.lane
-      track.idealY = from === undefined ? null : from.y
-      laneSum += track.idealLane!
-    })
-    node.idealLane = laneSum / node.tracks.length
-  })
-}
-
-// The segment a track's lane follows in from order slot `leftOrder`: its
-// neighbor on either side there, else its last earlier visit to it
-function segmentToTheLeft(
-  path: readonly Segment[],
-  segmentID: number,
-  leftOrder: number,
-): Segment | undefined {
-  if (segmentID === 0) {
-    return undefined
-  }
-  if (path[segmentID - 1]!.order === leftOrder) {
-    return path[segmentID - 1]
-  }
-  if (path[segmentID + 1]?.order === leftOrder) {
-    return path[segmentID + 1]
-  }
-  return path.slice(0, segmentID).findLast(seg => seg.order === leftOrder)
-}
-
-// assigns the optimal lanes for a single horizontal position (=order)
-// first an ideal lane is calculated for each track (which is ~ the lane of its predecessor)
-// then the nodes are sorted by their average ideal lane
-// and the whole construct is then moved up or down if necessary
-function generateSingleLaneAssignment(
-  state: LayoutState,
-  assignment: NodeAssignment[],
-  order: number,
-): void {
-  let currentLane = 0
-  const pulls: Pull[] = []
-  let currentY = 20
-  let prevNameIsNull = false
-  let prevTrack = -1
-
-  getIdealLanesAndCoords(state, assignment, order)
-  assignment.sort(compareByIdealLane)
-
-  assignment.forEach(node => {
-    const placed = node.node === null ? undefined : state.nodes[node.node]!
-    if (placed !== undefined) {
-      if (prevNameIsNull) {
-        currentY -= 10
-      }
-      placed.y = currentY
-      placed.contentHeight = 0
-      prevNameIsNull = false
-    } else {
-      if (prevNameIsNull) {
-        currentY -= 25
-      } else if (currentY > 20) {
-        currentY -= 10
-      }
-      prevNameIsNull = true
-    }
-
-    node.tracks.sort(compareByIdealLane)
-    node.tracks.forEach(track => {
-      const { path, width } = state.tracks[track.trackID]!
-      if (
-        track.trackID === prevTrack &&
-        placed === undefined &&
-        prevNameIsNull
-      ) {
-        currentY += 10
-      }
-      path[track.segmentID]!.lane = currentLane
-      path[track.segmentID]!.y = currentY
-      if (typeof track.idealY === 'number') {
-        pulls.push({ by: track.idealY - currentY, weight: width })
-      }
-      currentLane += 1
-      currentY += width
-      if (placed !== undefined) {
-        placed.contentHeight += width
-      }
-      prevTrack = track.trackID
-    })
-    currentY += 25
-  })
-
-  adjustVertically(state, assignment, pulls)
+  const turns = above.tubes.at(-1)!.track === below.tubes[0]!.track
+  return (above.node === null ? 0 : 15) + (turns ? 10 : 0)
 }
 
 // A shift a tube wants, and how much it counts: the tube's width
@@ -200,94 +79,184 @@ interface Pull {
   weight: number
 }
 
-// The first of `pulls` that leaves the least of (px short of it) x weight over
-// them all, which is a weighted median of them; 0 with none
-function cheapestShift(pulls: readonly Pull[]): number {
-  const sorted = pulls.toSorted((a, b) => a.by - b.by)
-  const total = sorted.reduce((sum, { weight }) => sum + weight, 0)
+// Blocks of a column that move together, and the shifts their tubes want, least
+// first. `reference` is the one the reference wants.
+interface Pool {
+  blocks: LaneBlock[]
+  pulls: Pull[]
+  reference: number | undefined
+  shift: number | undefined
+}
+
+// The shift that leaves the least of (px short of it) x weight over all of
+// `pulls`, a weighted median of them. Of a range that costs the same it is the
+// nearest to the reference's, or without one the furthest down, which leaves the
+// upper of two equal alleles straight.
+function cheapestShift(
+  pulls: readonly Pull[],
+  reference = Infinity,
+): number | undefined {
+  const total = pulls.reduce((sum, { weight }) => sum + weight, 0)
   // summed fractions of a px miss a half they should reach
   const rounding = total * 1e-9
   let below = 0
   let least: number | undefined
-  let most: number | undefined
-  for (const { by, weight } of sorted) {
+  let most = pulls.at(-1)?.by
+  for (const { by, weight } of pulls) {
     below += weight
     if (least === undefined && 2 * below >= total - rounding) {
       least = by
     }
-    if (most === undefined && 2 * below > total + rounding) {
+    if (2 * below > total + rounding) {
       most = by
+      break
     }
   }
-  return (
-    pulls.find(({ by }) => by >= least! && by <= (most ?? Infinity))?.by ?? 0
-  )
+  return least === undefined || most === undefined
+    ? undefined
+    : Math.min(Math.max(reference, least), most)
 }
 
-// Moves every haplotype of one order slot up or down together, by the shift
-// that moves them least from the slot before
-function adjustVertically(
+function poolOf(
+  blocks: LaneBlock[],
+  pulls: Pull[],
+  reference: number | undefined,
+): Pool {
+  const sorted = pulls.toSorted((a, b) => a.by - b.by)
+  return {
+    blocks,
+    pulls: sorted,
+    reference,
+    shift: cheapestShift(sorted, reference),
+  }
+}
+
+// Gives each tube of a column its y. The blocks are stacked as close as they
+// go, then each moves to where its tubes were in the column before. Blocks that
+// would close up on each other for it move as one, by the shift that suits them
+// all best, so a column opens only where its tubes leave room.
+function placeColumn(
   state: LayoutState,
-  assignment: NodeAssignment[],
-  pulls: readonly Pull[],
+  column: readonly LaneBlock[],
+  reference: Track | undefined,
 ): void {
-  const shift = cheapestShift(pulls)
-  assignment.forEach(node => {
-    if (node.node !== null) {
-      state.nodes[node.node]!.y += shift
+  let y = 20
+  const pools: Pool[] = []
+  column.forEach((block, i) => {
+    if (i > 0) {
+      y += spaceBetween(column[i - 1]!, block)
     }
-    node.tracks.forEach(track => {
-      const seg = state.tracks[track.trackID]!.path[track.segmentID]!
-      seg.y = seg.y! + shift
-    })
+    const top = y
+    const pulls: Pull[] = []
+    let referencePull: number | undefined
+    for (const { track, segment, left } of block.tubes) {
+      segment.y = y
+      if (left !== undefined) {
+        const by = left.y! - y
+        pulls.push({ by, weight: track.width })
+        if (track === reference) {
+          referencePull = by
+        }
+      }
+      y += track.width
+    }
+    if (block.node !== null) {
+      const node = state.nodes[block.node]!
+      node.y = top
+      node.contentHeight = y - top
+    }
+
+    let pool = poolOf([block], pulls, referencePull)
+    for (
+      let above = pools.at(-1);
+      above !== undefined &&
+      (above.shift === undefined ||
+        pool.shift === undefined ||
+        above.shift > pool.shift);
+      above = pools.at(-1)
+    ) {
+      pools.pop()
+      pool = poolOf(
+        above.blocks.concat(pool.blocks),
+        above.pulls.concat(pool.pulls),
+        above.reference ?? pool.reference,
+      )
+    }
+    pools.push(pool)
   })
+
+  for (const { blocks, shift = 0 } of pools) {
+    for (const { node, tubes } of blocks) {
+      if (node !== null) {
+        state.nodes[node]!.y += shift
+      }
+      for (const { segment } of tubes) {
+        segment.y! += shift
+      }
+    }
+  }
+}
+
+// Gives every haplotype a lane and a y in each column it visits or passes
+export function generateLaneAssignment(state: LayoutState): void {
+  state.columns = Array.from({ length: state.maxOrder + 1 }, () => [])
+  const byNode = new Map<number, LaneBlock>()
+  for (const track of state.tracks) {
+    track.path = basicPath(state, track)
+    track.path.forEach((segment, i) => {
+      const { node, order } = segment
+      const tube: TubeSegment = {
+        track,
+        segment,
+        left: segmentBeside(track.path, i, 'left'),
+        right: segmentBeside(track.path, i, 'right'),
+      }
+      const block = node === null ? undefined : byNode.get(node)
+      if (block !== undefined) {
+        block.tubes.push(tube)
+      } else {
+        const opened: LaneBlock = { node, tubes: [tube] }
+        state.columns[order]!.push(opened)
+        if (node !== null) {
+          byNode.set(node, opened)
+        }
+      }
+    })
+  }
+  orderLanes(state)
+  for (const column of state.columns) {
+    placeColumn(state, column, state.tracks[0])
+  }
 }
 
 // Budge down all nodes and out-of-node tracks below this node by this amount
-export function adjustVertically3(
+export function budgeBelow(
   state: LayoutState,
   node: LayoutNode,
   adjustBy: number,
 ): void {
-  if (node.order < 0 || state.assignments[node.order] === undefined) {
-    return
-  }
-  state.assignments[node.order]!.forEach(assignmentNode => {
-    if (assignmentNode.node !== null) {
-      const aNode = state.nodes[assignmentNode.node]!
-      if (aNode !== node && aNode.y > node.y) {
-        aNode.y += adjustBy
-        assignmentNode.tracks.forEach(track => {
-          const seg = state.tracks[track.trackID]!.path[track.segmentID]!
-          seg.y = seg.y! + adjustBy
-        })
+  const { order, y } = node
+  for (const { node: index, tubes } of state.columns[order] ?? []) {
+    const other = index === null ? undefined : state.nodes[index]!
+    if (other !== undefined && other !== node && other.y > y) {
+      other.y += adjustBy
+      for (const { segment } of tubes) {
+        segment.y! += adjustBy
       }
-    } else {
-      // track-segment not within a node
-      assignmentNode.tracks.forEach(track => {
-        const seg = state.tracks[track.trackID]!.path[track.segmentID]!
-        if (seg.y! >= node.y) {
-          seg.y = seg.y! + adjustBy
+    } else if (other === undefined) {
+      for (const { segment } of tubes) {
+        if (segment.y! >= y) {
+          segment.y! += adjustBy
         }
-      })
+      }
     }
-  })
-  state.nodesPerOrder[node.order]!.forEach(nodeIndex => {
-    const other = state.nodes[nodeIndex]!
-    if (other !== node && other.y > node.y) {
+  }
+  for (const index of state.nodesPerOrder[order]!) {
+    const other = state.nodes[index]!
+    if (other !== node && other.y > y) {
       other.y += adjustBy
     }
-  })
-}
-
-function compareByIdealLane(
-  a: { idealLane?: number | undefined },
-  b: { idealLane?: number | undefined },
-): number {
-  if (a.idealLane === undefined || b.idealLane === undefined) {
-    return Number(a.idealLane === undefined) - Number(b.idealLane === undefined)
   }
-  return a.idealLane - b.idealLane
 }
 
 const NARROW_WIDTH = 4

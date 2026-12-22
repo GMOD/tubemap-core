@@ -1,7 +1,7 @@
 // The reads' and bands' lanes: rows under the haplotypes of each node, and lanes
 // under each column for those passing it
 import { groupBy } from './groupBy.ts'
-import { adjustVertically3, basicPath } from './lanes.ts'
+import { budgeBelow, basicPath } from './lanes.ts'
 import { compareNodesByOrder } from './state.ts'
 
 import type { LayoutState, MaybeUnplacedNode, MaybeUnset } from './state.ts'
@@ -329,7 +329,7 @@ function placeReadSet(
   // adjust node height and move other nodes vertically down
   const heightIncrease = maxY - node.y - node.contentHeight
   node.contentHeight += heightIncrease
-  adjustVertically3(state, node, heightIncrease)
+  budgeBelow(state, node, heightIncrease)
 }
 
 // The decorated sort key for one incoming read segment; see the comment in

@@ -146,6 +146,16 @@ headless rendering) are in its
 
 ## Layout that draws differently
 
+- Tubes are ordered by where they go as well as where they come from. Upstream
+  starts tubes in input order and orders each column by the one to its left, so
+  haplotypes given in no order cross in a tangle at the first bubble: 2,210
+  crossings among the 91 walks from MICB to KIR3DL1, which draw with 32. The
+  columns are swept from the right and the left in turn while tubes cross less
+  for it, a wide tube counting for more
+- Each node, and each tube passing in a gap, keeps the height its own tubes had
+  in the column before, where it has room. Upstream moves a whole column by one
+  shift, so a tube passing a tall bubble steps with every column of it. Of
+  shifts that cost the same, the one that keeps the reference straight is taken
 - Column gaps grow with the square root of a lane change's rise past 35 px, so
   one long jump no longer sets its whole column's width. The viewer draws
   hprc-chrM 29% narrower as a result (`8be2cec`)

@@ -1054,8 +1054,8 @@ describe('layoutTubeMap', () => {
   })
 
   // GRCh38 and 90 haplotypes through MICB to KIR3DL1, and a copy of each
-  // distinct forward walk that steps back over six of its nodes, across tall
-  // stacks of lanes
+  // distinct forward walk that steps back over three to twelve of its nodes,
+  // across tall stacks of lanes
   it('gives a lane change right to left the room one left to right gets', () => {
     const fixture = readGraph('micb-kir3dl1.json')
     const { nodes } = fixture
@@ -1071,7 +1071,10 @@ describe('layoutTubeMap', () => {
         ...track,
         id: 900 + i,
         name: `copy${i}`,
-        sequence: [...track.sequence.slice(0, 9), ...track.sequence.slice(3)],
+        sequence: [
+          ...track.sequence.slice(0, 9 + (i % 7)),
+          ...track.sequence.slice(3 + (i % 4)),
+        ],
       })),
     ]
     const layout = layoutTubeMap(nodes, tracks)!

@@ -1,8 +1,8 @@
 {
-  "bounds": {"minX":0,"maxX":4052.872606411863,"minY":-45,"maxY":806},
+  "bounds": {"minX":0,"maxX":4038.6739554210676,"minY":-45,"maxY":778},
   "panels": [
     {"facet":{"field":"read_group","key":"RG1"},"readCount":2,"offsetY":0},
-    {"facet":{"field":"read_group","key":"RG2"},"readCount":2,"offsetY":297},
-    {"facet":{"field":"read_group","key":null},"readCount":1,"offsetY":594}
+    {"facet":{"field":"read_group","key":"RG2"},"readCount":2,"offsetY":289},
+    {"facet":{"field":"read_group","key":null},"readCount":1,"offsetY":581}
   ]
 }
