@@ -43,6 +43,7 @@ example-8.coarsened read: 2 curves, thinnest 0.90, tenth 0.90
 example-9.default read: 16 curves, thinnest 0.89, tenth 0.89
 example-9.fixed read: 16 curves, thinnest 0.89, tenth 0.89
 example-9.coarsened read: 2 curves, thinnest 0.90, tenth 0.90
+coarse-tier-17q21 read: 32 curves, thinnest 1.00, tenth 1.00
 brca1.default read: 28 curves, thinnest 0.84, tenth 0.84
 brca1.compressed read: 28 curves, thinnest 0.82, tenth 0.83
 brca1.fixed read: 28 curves, thinnest 0.83, tenth 0.84

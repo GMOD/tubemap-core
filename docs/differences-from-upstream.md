@@ -127,8 +127,9 @@ headless rendering) are in its
 ### Output any renderer can draw
 
 - `linkTracks` makes tubes from a graph's links, so a graph that states no
-  walks, such as gfa-to-tabix's coarse tier, draws as a tube map. Upstream draws
-  only what a walk or read visits
+  walks, such as gfa-to-tabix's coarse tier, draws as a tube map
+  ([large regions](coarse-tier.md)). Upstream draws only what a walk or read
+  visits
 - The layout uses no DOM, and sizes each node's label by multiplying one
   character width where upstream measured an SVG `<text>` element (viewer
   `166b9b4`)

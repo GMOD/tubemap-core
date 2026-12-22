@@ -10,10 +10,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { curvePaths } from '../src/geometry.ts'
 import { layoutTopology, layoutTubeMap, placeFacets } from '../src/layout.ts'
+import { linkTracks } from '../src/linkTracks.ts'
 import { pushAll } from '../src/pushAll.ts'
 import { appearanceOf } from './appearance.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
+import type { InputLink } from '../src/linkTracks.ts'
 import type { InputNode, InputTrack, TrackCurve } from '../src/types.ts'
 
 interface Dataset {
@@ -166,6 +168,35 @@ describe('layoutTubeMap golden output', () => {
       })
     }
   }
+
+  // 2.5 Mb of a coarse tier, which states links and no walks: insertions, skips
+  // one inside another and the two links of an inversion
+  it('links of the human coarse tier over 17q21.31', async () => {
+    const {
+      nodes,
+      links,
+      reference: sequence,
+    } = JSON.parse(
+      readFileSync(
+        new URL('fixtures/coarse-tier/human-17q21.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { nodes: InputNode[]; links: InputLink[]; reference: string[] }
+    const reference = { id: 0, name: 'GRCh38', sourceTrackID: 0, sequence }
+    await expectGolden(
+      'coarse-tier-17q21',
+      goldenText(
+        describeLayout(
+          layoutTubeMap(
+            nodes,
+            [reference],
+            linkTracks(nodes, links, reference),
+            { transform: MERGE },
+          ),
+        ),
+      ),
+    )
+  })
 
   // A window of NA12878 reads with reverse-strand alignments, which none of
   // the demo examples have

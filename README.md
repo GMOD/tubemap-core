@@ -96,6 +96,8 @@ const layout = layoutTubeMap(
   topology and placement, and facets
 - [The spec, the host options and the inputs](docs/spec.md): every key, with
   what it takes, its default and what it does
+- [Large regions](docs/coarse-tier.md): drawing gfa-to-tabix's coarse tier, or
+  any graph with links and no walks, with `linkTracks`
 - [Differences from upstream](docs/differences-from-upstream.md): what this
   package adds to and changes from sequenceTubeMap
 - [Upgrading to 6.0](docs/upgrading-to-6.0.md): what a caller of 5.x changes,
