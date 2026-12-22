@@ -140,7 +140,7 @@ function generateSingleLaneAssignment(
   order: number,
 ): void {
   let currentLane = 0
-  const potentialAdjustmentValues = new Set<number>()
+  const pulls: Pull[] = []
   let currentY = 20
   let prevNameIsNull = false
   let prevTrack = -1
@@ -179,7 +179,7 @@ function generateSingleLaneAssignment(
       path[track.segmentID]!.lane = currentLane
       path[track.segmentID]!.y = currentY
       if (typeof track.idealY === 'number') {
-        potentialAdjustmentValues.add(track.idealY - currentY)
+        pulls.push({ by: track.idealY - currentY, weight: width })
       }
       currentLane += 1
       currentY += width
@@ -191,33 +191,54 @@ function generateSingleLaneAssignment(
     currentY += 25
   })
 
-  adjustVertically(state, assignment, potentialAdjustmentValues)
+  adjustVertically(state, assignment, pulls)
 }
 
-// moves all tracks at a single horizontal location (=order) up/down to minimize lane changes
+// A shift a tube wants, and how much it counts: the tube's width
+interface Pull {
+  by: number
+  weight: number
+}
+
+// The first of `pulls` that leaves the least of (px short of it) x weight over
+// them all, which is a weighted median of them; 0 with none
+function cheapestShift(pulls: readonly Pull[]): number {
+  const sorted = pulls.toSorted((a, b) => a.by - b.by)
+  const total = sorted.reduce((sum, { weight }) => sum + weight, 0)
+  // summed fractions of a px miss a half they should reach
+  const rounding = total * 1e-9
+  let below = 0
+  let least: number | undefined
+  let most: number | undefined
+  for (const { by, weight } of sorted) {
+    below += weight
+    if (least === undefined && 2 * below >= total - rounding) {
+      least = by
+    }
+    if (most === undefined && 2 * below > total + rounding) {
+      most = by
+    }
+  }
+  return (
+    pulls.find(({ by }) => by >= least! && by <= (most ?? Infinity))?.by ?? 0
+  )
+}
+
+// Moves every haplotype of one order slot up or down together, by the shift
+// that moves them least from the slot before
 function adjustVertically(
   state: LayoutState,
   assignment: NodeAssignment[],
-  potentialAdjustmentValues: Set<number>,
+  pulls: readonly Pull[],
 ): void {
-  let verticalAdjustment = 0
-  let minAdjustmentCost = Number.MAX_SAFE_INTEGER
-
-  potentialAdjustmentValues.forEach(moveBy => {
-    const cost = getVerticalAdjustmentCost(state, assignment, moveBy)
-    if (cost < minAdjustmentCost) {
-      minAdjustmentCost = cost
-      verticalAdjustment = moveBy
-    }
-  })
-
+  const shift = cheapestShift(pulls)
   assignment.forEach(node => {
     if (node.node !== null) {
-      state.nodes[node.node]!.y += verticalAdjustment
+      state.nodes[node.node]!.y += shift
     }
     node.tracks.forEach(track => {
       const seg = state.tracks[track.trackID]!.path[track.segmentID]!
-      seg.y = seg.y! + verticalAdjustment
+      seg.y = seg.y! + shift
     })
   })
 }
@@ -257,25 +278,6 @@ export function adjustVertically3(
       other.y += adjustBy
     }
   })
-}
-
-// calculates cost of vertical adjustment as vertical distance * width of track
-function getVerticalAdjustmentCost(
-  state: LayoutState,
-  assignment: NodeAssignment[],
-  moveBy: number,
-): number {
-  let result = 0
-  assignment.forEach(node => {
-    node.tracks.forEach(track => {
-      const { type, path, width } = state.tracks[track.trackID]!
-      if (typeof track.idealY === 'number' && type !== 'read') {
-        result +=
-          Math.abs(track.idealY - moveBy - path[track.segmentID]!.y!) * width
-      }
-    })
-  })
-  return result
 }
 
 function compareByIdealLane(
