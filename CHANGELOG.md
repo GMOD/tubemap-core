@@ -1,3 +1,9 @@
+## [9.0.0](https://github.com/GMOD/tubemap-core/compare/v8.0.0...v9.0.0) (2026-12-23)
+
+### Features
+
+- **BREAKING** A width scale with a domain or range and no type is refused unless its field is stated, a stated field with no scale type is linear, and transform steps run once each in the order merge, unstrand, all as bandage-core reads them ([42412a1](https://github.com/GMOD/tubemap-core/commit/42412a1179b298b6378bcb2515d222a517770298))
+
 ## [8.0.0](https://github.com/GMOD/tubemap-core/compare/v7.1.1...v8.0.0) (2026-12-22)
 
 ### Features
