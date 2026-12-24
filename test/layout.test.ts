@@ -152,6 +152,55 @@ describe('layoutTubeMap', () => {
     expect(b).toEqual(a)
   })
 
+  it('lays out tracks that share one array as it does tracks with their own', () => {
+    const sequence = ['1', '-2', '4']
+    const sequenceNew: InputTrack['sequenceNew'] = [
+      {
+        nodeName: '4',
+        mismatches: [{ type: 'substitution', pos: 1, seq: 'G' }],
+      },
+    ]
+    const walks = [0, 1].map(id => ({ id, sequence, sourceTrackID: 0 }))
+    const reads = [10, 11].map(id => ({
+      id,
+      sequence: ['4'],
+      sequenceNew,
+      finalNodeCoverLength: 3,
+      sourceTrackID: 1,
+    }))
+    const own = <T>(items: readonly T[]) => items.map(t => structuredClone(t))
+    const spec: TubeMapSpec = { transform: MERGE }
+    const shared = layoutTubeMap(nodes, walks, reads, spec)!
+    expect(shared).toEqual(layoutTubeMap(nodes, own(walks), own(reads), spec))
+    expect(shared.shapes.turns).toEqual([])
+  })
+
+  it('moves an edit two visits of a read share once for each when their nodes merge', () => {
+    const edit = { type: 'substitution' as const, pos: 1, seq: 'G' }
+    const layout = layoutTubeMap(
+      run,
+      runTracks,
+      [
+        {
+          id: 10,
+          sequence: ['a', 'b'],
+          sequenceNew: ['a', 'b'].map(nodeName => ({
+            nodeName,
+            mismatches: [edit],
+          })),
+          finalNodeCoverLength: 2,
+          sourceTrackID: 1,
+        },
+      ],
+      { transform: MERGE },
+    )!
+    expect(
+      layout.reads[0]!.sequenceNew!.flatMap(({ mismatches }) =>
+        mismatches.map(({ pos }) => pos),
+      ),
+    ).toEqual([1, 3])
+  })
+
   it('does not let a later call change an earlier result', () => {
     const first = layoutTubeMap(nodes, tracks, [], { transform: MERGE })!
     const snapshot = structuredClone(first.shapes)

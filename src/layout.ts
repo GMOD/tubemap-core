@@ -179,7 +179,7 @@ export interface TubeMapLayout {
   bounds: ImageBounds
   /** Node name to index in `nodes` */
   nodeMap: ReadonlyMap<string, number>
-  /** The count of horizontal order slots */
+  /** The order of the rightmost column, one less than the count of columns */
   maxOrder: number
   /** The name of the track a ruler takes coordinates from */
   trackForRuler: string | undefined
@@ -300,6 +300,21 @@ function mergeChains(state: LayoutState): number {
   return state.nodes.length
 }
 
+// Copies of the tracks, each with arrays and edits of its own: a clone keeps
+// what two tracks share as one, and the passes that turn and merge nodes would
+// edit it twice. Cloned as one list, so whatever else they share is copied once
+const ownTracks = (tracks: readonly InputTrack[]) =>
+  (structuredClone(tracks) as Track[]).map(track => ({
+    ...track,
+    sequence: [...track.sequence],
+    ...(track.sequenceNew && {
+      sequenceNew: track.sequenceNew.map(entry => ({
+        ...entry,
+        mismatches: entry.mismatches.map(mismatch => ({ ...mismatch })),
+      })),
+    }),
+  }))
+
 function arrangeTopology(
   inputNodes: readonly InputNode[],
   inputTracks: readonly InputTrack[],
@@ -333,17 +348,15 @@ function arrangeTopology(
       members: [node.name],
     }) as LayoutNode
   })
-  state.tracks = structuredClone(
+  state.tracks = ownTracks(
     inputTracks.filter(
       track => track.hidden !== true && track.sequence.length > 0,
     ),
-  ) as Track[]
+  )
   // Secondary alignments never draw, so drop them before the deep copy, the
   // most expensive step in a redraw.
   state.reads = state.config.showReads
-    ? (structuredClone(
-        inputReads.filter(read => read.is_secondary !== true),
-      ) as Track[])
+    ? ownTracks(inputReads.filter(read => read.is_secondary !== true))
     : []
 
   if (state.tracks.length === 0) {

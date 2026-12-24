@@ -19,7 +19,7 @@ Auto-generated from the TSDoc of `TubeMapLayout`'s members in [`src/layout.ts`](
 | `reads` | The placed reads alone. A part drawn with `stat: 'band'` puts its bands here instead, the haplotypes' before the reads or their bands |
 | `bounds` | `{ minX, maxX, minY, maxY }` around everything drawn; size the SVG `viewBox` from it |
 | `nodeMap` | Node name to index in `nodes` |
-| `maxOrder` | The count of horizontal order slots |
+| `maxOrder` | The order of the rightmost column, one less than the count of columns |
 | `trackForRuler` | The name of the track a ruler takes coordinates from |
 | `banded` | The `Banding` of each part drawn with `stat: 'band'`; empty when no part bands |
 | `bandMeta` | The label of every band; empty when no part bands |
