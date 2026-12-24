@@ -1,3 +1,13 @@
+## [9.1.0](https://github.com/GMOD/tubemap-core/compare/v9.0.0...v9.1.0) (2026-12-24)
+
+### Bug Fixes
+
+- Tracks, reads or visits that share one sequence, sequenceNew or edit lay out as they do with their own, where each node the layout turned was flipped once per track and a merge moved an edit once per read or visit, and maxOrder is documented as the last column's order, not the count of columns ([7afcb8f](https://github.com/GMOD/tubemap-core/commit/7afcb8fbd0eb60ab70240a53f0e7581d22bf0f92))
+
+### Features
+
+- A node may state boxWidth, the px it draws whatever the width scale, and merge: false, which keeps it out of the merge step, so a host can draw a stretch known by its length alone without stating a false sequenceLength, which merging added to its neighbors'. A boxWidth that is not a number of 0 or more, or a merge that is not true or false, is refused ([e6b8c59](https://github.com/GMOD/tubemap-core/commit/e6b8c5989b424fe9c884c517cf3da64a3f6e076e))
+
 ## [9.0.0](https://github.com/GMOD/tubemap-core/compare/v8.0.0...v9.0.0) (2026-12-23)
 
 ### Features
