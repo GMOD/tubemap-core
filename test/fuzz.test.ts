@@ -461,4 +461,36 @@ describe.each(seeds)('graph %i', seed => {
       )
     })
   })
+
+  it('keeps every node that stands alone apart under merge, its reads and edits on their bases', () => {
+    const marked = nodes.map((node, i) =>
+      i % 3 === 0
+        ? { ...node, merge: false }
+        : i % 3 === 1
+          ? { ...node, boxWidth: 33 }
+          : node,
+    )
+    const alone = new Set(
+      marked.filter((_, i) => i % 3 < 2).map(({ name }) => name),
+    )
+    const layout = layoutTubeMap(marked, tracks, reads, MERGE)!
+    const drawn = layout.nodes.flatMap(node => [node])
+    expect(
+      drawn.filter(
+        ({ members }) =>
+          members.length > 1 && members.some(step => alone.has(forward(step))),
+      ),
+    ).toEqual([])
+    expect(
+      drawn.filter(
+        ({ boxWidth, pixelWidth }) =>
+          boxWidth !== undefined && pixelWidth !== boxWidth,
+      ),
+    ).toEqual([])
+    expectDrawnInsideBounds(layout)
+    const stated = basesStated(graph)
+    basesDrawnOver(layout, graph).forEach((bases, read) => {
+      expect(bases).toEqual(stated.get(read))
+    })
+  })
 })

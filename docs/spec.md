@@ -94,7 +94,7 @@ The steps run over the graph before layout, each at most once and in the order `
 
 | Key | Takes | Default | What it does |
 | --- | --- | --- | --- |
-| `transform[].type` | `merge`, `unstrand` | required | `merge` joins each chain of nodes with no branch between; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together |
+| `transform[].type` | `merge`, `unstrand` | required | `merge` joins each chain of nodes with no branch between, but for a node that states `boxWidth` or `merge: false`; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together |
 
 ### `nodes`
 
@@ -262,6 +262,8 @@ Auto-generated from the inputs' description tables in [`src/specKeys.ts`](../src
 | `name` | text | required | The node's name, which tracks step on |
 | `seq` | bases | none | The node's sequence, drawn as its label |
 | `sequenceLength` | bases | the length of `seq` | The node's length, for a node with no `seq` |
+| `boxWidth` | px | by `nodes.encoding.width` | The node's `pixelWidth`, to a whole px, whatever the width scale, for one drawn out of scale such as a stretch known by its length alone; its outline runs `pad` px past each side, its `sequenceLength` stays its own, and `merge` joins it to no other |
+| `merge` | `true`, `false` | `true` | Whether the `merge` step may join the node to its neighbors; a host that marks or labels one node keeps it apart with `false` |
 
 ### `InputTrack`
 

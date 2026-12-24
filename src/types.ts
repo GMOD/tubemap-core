@@ -114,6 +114,11 @@ export interface InputNode {
   name: string
   seq?: string
   sequenceLength?: number
+  // Its pixelWidth, rounded, whatever the width scale, for a node drawn out of
+  // scale, such as a stretch known by its length alone. `merge` joins it to none
+  boxWidth?: number
+  // false keeps `merge` from joining it to its neighbors
+  merge?: boolean
 }
 
 // Layout-complete node — fields used by drawing code after the pipeline.

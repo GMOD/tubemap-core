@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { curvePaths, flattenPath, nodeOutlinePath } from '../src/geometry.ts'
 import {
+  DEFAULT_CHAR_WIDTH,
   FACET_GAP,
   FACET_LABEL_HEIGHT,
   facetSamples,
@@ -199,6 +200,106 @@ describe('layoutTubeMap', () => {
         mismatches.map(({ pos }) => pos),
       ),
     ).toEqual([1, 3])
+  })
+
+  describe('a node that stands alone', () => {
+    // the alternate's own nodes p, gap and q, which merging makes one
+    const own: InputNode[] = [
+      ...nodes,
+      { name: 'p', sequenceLength: 20 },
+      { name: 'gap', sequenceLength: 45_000 },
+      { name: 'q', sequenceLength: 30 },
+    ]
+    const sequences = [
+      ['1', '2', '4'],
+      ['1', 'p', 'gap', 'q', '4'],
+    ]
+    const drawnBeside = (
+      stated: Partial<InputNode>,
+      spec: TubeMapSpec = {},
+      steps = sequences,
+    ) =>
+      layoutTubeMap(
+        own.map(node => (node.name === 'gap' ? { ...node, ...stated } : node)),
+        steps.map((sequence, id) => ({ id, sequence, sourceTrackID: 0 })),
+        [],
+        { transform: MERGE, ...spec },
+      )!
+    const offTheReference = (layout: TubeMapLayout) =>
+      layout.nodes
+        .filter(node => !['1', '2', '4'].includes(node.name))
+        .map(node => node.members)
+
+    it('is merged into its neighbors where it states nothing', () => {
+      expect(offTheReference(drawnBeside({}))).toContainEqual(['p', 'gap', 'q'])
+    })
+
+    it.each([
+      ['a box width', { boxWidth: 90 }],
+      ['merge: false', { merge: false }],
+    ])(
+      'keeps apart from them with %s, whichever way it is walked',
+      (_, stated) => {
+        const apart = expect.arrayContaining([['p'], ['q']])
+        const forwards = offTheReference(drawnBeside(stated))
+        expect(forwards).toEqual(apart)
+        expect(forwards).toContainEqual(['gap'])
+        const inverted = drawnBeside(stated, {}, [
+          sequences[0]!,
+          ['1', '-q', '-gap', '-p', '4'],
+        ])
+        expect(
+          offTheReference(inverted).map(members => members.map(forward)),
+        ).toEqual(expect.arrayContaining([['p'], ['gap'], ['q']]))
+      },
+    )
+
+    it.each<NodeWidth>([
+      { scale: { type: 'log' } },
+      { scale: { type: 'identity' } },
+      { scale: { type: 'linear' } },
+      { value: 40 },
+    ])('is its box width under %j, its length its own', width => {
+      const { nodes: laid, nodeMap } = drawnBeside(
+        { boxWidth: 90 },
+        { nodes: { encoding: { width } } },
+      )
+      expect(laid[nodeMap.get('gap')!]).toMatchObject({
+        width: 90 / DEFAULT_CHAR_WIDTH,
+        pixelWidth: 90,
+        sequenceLength: 45_000,
+      })
+    })
+
+    it.each([
+      [0, 0],
+      [33.6, 34],
+    ])('stated %d px wide is %d', (boxWidth, px) => {
+      const { nodes: laid, nodeMap } = drawnBeside({ boxWidth })
+      expect(laid[nodeMap.get('gap')!]!.pixelWidth).toBe(px)
+    })
+
+    it.each([null, 'no', 0])('is refused merge: %j', merge => {
+      expect(() =>
+        drawnBeside({ merge } as unknown as Partial<InputNode>),
+      ).toThrow(
+        `Node gap states merge ${JSON.stringify(merge)}, where it takes true or false`,
+      )
+    })
+
+    it('is refused a box width that is no size', () => {
+      expect(() => drawnBeside({ boxWidth: -1 })).toThrow(
+        'Node gap states boxWidth -1, where it takes a number of 0 or more',
+      )
+    })
+  })
+
+  it('lays out the nodes of its own output, which have a hole at 0', () => {
+    const first = layoutTubeMap(nodes, tracks)!
+    expect(0 in first.nodes).toBe(false)
+    expect(layoutTubeMap(first.nodes, tracks)!.shapes.rectangles).toEqual(
+      first.shapes.rectangles,
+    )
   })
 
   it('does not let a later call change an earlier result', () => {

@@ -33,6 +33,11 @@ function addNeighbor(
   }
 }
 
+// Leaves a node several neighbors, so that it merges with none
+function standsAlone(neighbors: Neighbors, index: number): void {
+  neighbors.count[index] = 2
+}
+
 // The index of a node's one neighbor on this side, or 0 when it has none,
 // several, or a track end.
 function soleNeighbor(neighbors: Neighbors, index: number): number {
@@ -42,11 +47,18 @@ function soleNeighbor(neighbors: Neighbors, index: number): number {
 // remove redundant nodes
 // two nodes A and B can be merged if all tracks leaving A go directly into B
 // and all tracks entering B come directly from A
-// (plus no inversions involved)
+// (plus no inversions involved), unless either states a box of its own or
+// `merge: false`
 // The caller has to index the nodes and sequences again.
 export function mergeNodes(state: LayoutState): void {
   const pred = noNeighbors(state.nodes.length)
   const succ = noNeighbors(state.nodes.length)
+  state.nodes.forEach(({ boxWidth, merge }, i) => {
+    if (boxWidth !== undefined || merge === false) {
+      standsAlone(pred, i)
+      standsAlone(succ, i)
+    }
+  })
   const signedIndexOf = new Map<string, number>()
   const visit = (nodeName: string): number => {
     let signed = signedIndexOf.get(nodeName)

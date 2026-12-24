@@ -4,7 +4,7 @@ import { compareNodesByOrder } from './state.ts'
 import { turnsRoom } from './turns.ts'
 
 import type { LayoutState } from './state.ts'
-import type { Node } from './types.ts'
+import type { LayoutNode, Node } from './types.ts'
 
 // calculates the concrete values for the nodes' x-coordinates
 export function generateNodeXCoords(state: LayoutState): void {
@@ -149,4 +149,12 @@ export function generateNodeWidth(state: LayoutState): void {
       break
     }
   }
+  for (const node of state.nodes.filter(isOutOfScale)) {
+    node.width = node.boxWidth / DEFAULT_CHAR_WIDTH
+    node.pixelWidth = Math.round(node.boxWidth)
+  }
 }
+
+const isOutOfScale = (
+  node: LayoutNode,
+): node is LayoutNode & { boxWidth: number } => node.boxWidth !== undefined

@@ -80,7 +80,7 @@ export const SPEC_PARTS: {
         takes: words(STEP_TYPES),
         default: 'required',
         description:
-          '`merge` joins each chain of nodes with no branch between; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together',
+          '`merge` joins each chain of nodes with no branch between, but for a node that states `boxWidth` or `merge: false`; `unstrand` drops strand from every band, so (+A→+B) and (-B→-A) band together',
       },
     },
   },
@@ -282,6 +282,18 @@ export const INPUT_NODE_KEYS: Record<keyof InputNode, KeyDoc> = {
     takes: 'bases',
     default: 'the length of `seq`',
     description: "The node's length, for a node with no `seq`",
+  },
+  boxWidth: {
+    takes: 'px',
+    default: 'by `nodes.encoding.width`',
+    description:
+      "The node's `pixelWidth`, to a whole px, whatever the width scale, for one drawn out of scale such as a stretch known by its length alone; its outline runs `pad` px past each side, its `sequenceLength` stays its own, and `merge` joins it to no other",
+  },
+  merge: {
+    takes: '`true`, `false`',
+    default: '`true`',
+    description:
+      'Whether the `merge` step may join the node to its neighbors; a host that marks or labels one node keeps it apart with `false`',
   },
 }
 
