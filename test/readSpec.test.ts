@@ -684,6 +684,15 @@ describe('the layout checks what it is given', () => {
     )
   })
 
+  it('takes a whole spec to place, and by its type none of what the topology fixed alone', () => {
+    const whole: TubeMapSpec = { reads: { show: true }, tubes: {} }
+    expect(placeTubeMap(topology, whole)).toEqual(placeTubeMap(topology))
+    // @ts-expect-error the topology has the reads, or has none
+    placeTubeMap(topology, { reads: { show: false } })
+    // @ts-expect-error the topology measured the tubes
+    placeFacets(topology, { tubes: { stat: 'band' } })
+  })
+
   it('refuses host options in every function that takes them', () => {
     const refusal = /^the host options do not read: charWidth takes /
     const host = { charWidth: Number.NaN }

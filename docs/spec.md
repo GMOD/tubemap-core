@@ -29,7 +29,9 @@ The spec is a `TubeMapSpec`, the tube-map dialect of bandage-core's
 the words that are each one's own. Every part is optional, and an unset part
 draws as its default. `layoutTopology` reads `transform`, `nodes`, `tubes`,
 `reads.show` and `reads.stat`, the parts `topologySpec(spec)` returns for a host
-to key a cache on; placement reads `reads.filter` and `facet`.
+to key a cache on. Placement reads the rest: `reads.filter`, `facet` and
+`walks`. It takes a whole spec too, but not, by its types, an object literal
+stating a part the topology fixed.
 
 The layout checks the spec and the host options it is given. `layoutTubeMap`,
 `layoutTopology`, `placeTubeMap`, `placeFacets`, `facetReads`, `facetSamples`

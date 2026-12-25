@@ -155,6 +155,12 @@ export interface PlacementHost {
 
 export type LayoutHost = TopologyHost & Omit<PlacementHost, 'panel'>
 
+// The part of a spec that placing a topology reads. A whole spec may be given,
+// and what it states beside this the topology has fixed
+export interface PlacementSpec {
+  reads?: Pick<NonNullable<TubeMapSpec['reads']>, 'filter'> | undefined
+}
+
 // The parts of a spec a topology fixes. Stats and tube widths leave node
 // order alone, but the topology measures x from placing every track and read
 // under them.

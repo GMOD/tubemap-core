@@ -50,6 +50,7 @@ import type {
   LayoutHost,
   Part,
   PlacementHost,
+  PlacementSpec,
   TopologyHost,
   TopologySpec,
   TubeMapSpec,
@@ -91,6 +92,7 @@ export type {
   WalkFacet,
   Facet,
   PlacementHost,
+  PlacementSpec,
   LayoutHost,
   TopologySpec,
 } from './spec.ts'
@@ -269,7 +271,7 @@ export function layoutTopology(
 // object on every such call.
 export function placeTubeMap(
   topology: TubeMapTopology,
-  spec: Pick<TubeMapSpec, 'reads'> = {},
+  spec: PlacementSpec = {},
   host: PlacementHost = {},
 ): TubeMapLayout {
   tubeMapSpecOf(spec)
@@ -504,7 +506,7 @@ export const FACET_GAP = 40
 // one panel of placeTubeMap's layout.
 export function placeFacets(
   topology: TubeMapTopology,
-  spec: Pick<TubeMapSpec, 'reads' | 'facet' | 'walks'> = {},
+  spec: PlacementSpec & Pick<TubeMapSpec, 'facet' | 'walks'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetedLayout {
   tubeMapSpecOf(spec)

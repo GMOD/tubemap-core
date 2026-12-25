@@ -25,6 +25,7 @@ import type {
 import type {
   Facet,
   PlacementHost,
+  PlacementSpec,
   ReadFacet,
   ReadPredicate,
   SampleFacet,
@@ -40,7 +41,7 @@ interface ReadFilter {
 }
 
 export function readFilter(
-  spec: Pick<TubeMapSpec, 'reads'>,
+  spec: PlacementSpec,
   host: Pick<PlacementHost, 'focusReadNames'>,
 ): ReadFilter {
   return {
@@ -192,7 +193,7 @@ function sortedGroups<T>(
 export function facetReads(
   topology: TubeMapTopology,
   field: ReadFacetField,
-  spec: Pick<TubeMapSpec, 'reads'> = {},
+  spec: PlacementSpec = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<ReadFacet>[] {
   tubeMapSpecOf(spec)
@@ -214,7 +215,7 @@ export function facetReads(
 // alone. No haplotype beside the reference leaves nothing to split.
 export function facetSamples(
   topology: TubeMapTopology,
-  spec: Pick<TubeMapSpec, 'reads'> = {},
+  spec: PlacementSpec = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<SampleFacet>[] {
   tubeMapSpecOf(spec)
@@ -272,7 +273,7 @@ export function liftedWalkNames(
 // to split.
 export function facetWalks(
   topology: TubeMapTopology,
-  spec: Pick<TubeMapSpec, 'reads' | 'walks'> = {},
+  spec: PlacementSpec & Pick<TubeMapSpec, 'walks'> = {},
   host: Pick<PlacementHost, 'focusReadNames'> = {},
 ): FacetSubset<WalkFacet>[] {
   tubeMapSpecOf(spec)
