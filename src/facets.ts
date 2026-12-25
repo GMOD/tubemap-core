@@ -113,14 +113,18 @@ function references(topology: TubeMapTopology): Set<TopologyTrack> {
   )
 }
 
+// Whether a panel draws every haplotype, as a view with no facet does. A sample's
+// panel does not, though its haplotypes be all there are beside the reference:
+// those that share the reference's walk are not of that sample
+export const holdsEveryHaplotype = (facet: Facet | undefined) =>
+  facet === undefined ||
+  (facet.field !== 'sample' && !(facet.field === 'walk' && 'reads' in facet))
+
 export function selectTracks(
   topology: TubeMapTopology,
   facet: Facet | undefined,
 ): readonly TopologyTrack[] {
-  if (
-    facet === undefined ||
-    (facet.field !== 'sample' && !(facet.field === 'walk' && 'reads' in facet))
-  ) {
+  if (facet === undefined || holdsEveryHaplotype(facet)) {
     return topology.tracks
   }
   const kept = references(topology)

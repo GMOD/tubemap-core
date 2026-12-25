@@ -10,6 +10,7 @@ import {
   facetSamples,
   facetWalks,
   haplotypeCount,
+  holdsEveryHaplotype,
   readFilter,
   selectReads,
   selectTracks,
@@ -56,7 +57,6 @@ import type {
   LayoutState,
   BandMeta,
   Bandings,
-  TopologyTrack,
   TubeMapTopology,
 } from './state.ts'
 import type { Turns } from './turns.ts'
@@ -248,7 +248,7 @@ export function layoutTopology(
   if (topology === undefined) {
     return undefined
   }
-  const everything = place(topology, topology.tracks, topology.reads, 'measure')
+  const everything = place(topology, wholeView(topology), 'measure')
   everything.layout.nodes.forEach((node, i) => {
     if (node.order >= 0) {
       topology.nodes[i]!.x = node.x
@@ -260,8 +260,9 @@ export function layoutTopology(
 
 // Lay out the haplotypes of `host.panel` and the reads it and `spec`'s
 // `reads.filter` keep at the topology's x positions, stacking each read under
-// the nodes it visits. When they keep everything, this returns the placement
-// layoutTopology measured x from, the same object on every such call.
+// the nodes it visits. When the panel holds every haplotype and they keep every
+// read, this returns the placement layoutTopology measured x from, the same
+// object on every such call.
 export function placeTubeMap(
   topology: TubeMapTopology,
   spec: Pick<TubeMapSpec, 'reads'> = {},
@@ -269,25 +270,34 @@ export function placeTubeMap(
 ): TubeMapLayout {
   tubeMapSpecOf(spec)
   tubeMapHostOf(host)
-  return placeSubset(
-    topology,
-    selectTracks(topology, host.panel),
-    selectReads(topology, readFilter(spec, host), host.panel),
-  )
+  return placeSubset(topology, {
+    facet: host.panel,
+    tracks: selectTracks(topology, host.panel),
+    reads: selectReads(topology, readFilter(spec, host), host.panel),
+  })
 }
+
+// The haplotypes and reads of one placement, and the panel they are for,
+// undefined where nothing is faceted
+type Subset = Omit<FacetSubset, 'facet'> & { facet: Facet | undefined }
+
+const wholeView = ({ tracks, reads }: TubeMapTopology): Subset => ({
+  facet: undefined,
+  tracks,
+  reads,
+})
 
 function placeSubset(
   topology: TubeMapTopology,
-  tracks: readonly TopologyTrack[],
-  reads: readonly TopologyTrack[],
+  subset: Subset,
   bandIdBase?: BandIdBase,
 ): TubeMapLayout {
   const measured = measurements.get(topology)
   return measured !== undefined &&
-    tracks.length === topology.tracks.length &&
-    reads.length === topology.reads.length
+    holdsEveryHaplotype(subset.facet) &&
+    subset.reads.length === topology.reads.length
     ? measured.layout
-    : place(topology, tracks, reads, 'topology', bandIdBase, measured).layout
+    : place(topology, subset, 'topology', bandIdBase, measured).layout
 }
 
 // Merges and indexes what is left again, returning how many nodes that is
@@ -469,7 +479,7 @@ export function placeFacets(
           : facetReads(topology, field, spec, host)
   if (subsets.length === 0) {
     const reads = selectReads(topology, readFilter(spec, host), undefined)
-    const layout = placeSubset(topology, topology.tracks, reads)
+    const layout = placeSubset(topology, { ...wholeView(topology), reads })
     return {
       panels: [
         {
@@ -485,12 +495,12 @@ export function placeFacets(
   let nextBandId = BAND_ID_BASE
   let everyHaplotypeBandId: number | undefined
   let bottom = 0
-  const panels = subsets.map(({ facet, tracks, reads }, i) => {
-    const tubes =
-      tracks.length === topology.tracks.length
-        ? (everyHaplotypeBandId ??= nextBandId)
-        : nextBandId
-    const layout = placeSubset(topology, tracks, reads, {
+  const panels = subsets.map((subset, i) => {
+    const { facet, tracks, reads } = subset
+    const tubes = holdsEveryHaplotype(facet)
+      ? (everyHaplotypeBandId ??= nextBandId)
+      : nextBandId
+    const layout = placeSubset(topology, subset, {
       tubes,
       ...(tubes < nextBandId && { reads: nextBandId }),
     })
@@ -522,15 +532,14 @@ export function placeFacets(
 // The first id each part's bands take
 type BandIdBase = Partial<Record<Part, number>>
 
-// Place copies of the topology's nodes and the given tracks and reads,
+// Place copies of the topology's nodes and the tracks and reads of a subset,
 // measuring x from them or taking the topology's. Haplotype bands take ids
 // from BAND_ID_BASE and read bands straight after, unless `bandIdBase`
 // says otherwise. Bands scale to the busier of the edges placed and those of the
 // placement x was `measured` from.
 function place(
   topology: TubeMapTopology,
-  tracks: readonly TopologyTrack[],
-  reads: readonly TopologyTrack[],
+  { facet, tracks, reads }: Subset,
   x: 'measure' | 'topology',
   bandIdBase: BandIdBase = {},
   measured?: Placement,
@@ -558,7 +567,7 @@ function place(
       : bandHaplotypes(state, reference, {
           firstId: haplotypeBandIdBase,
           busiestElsewhere: busiest.tubes,
-          duplicates: tracks.length === topology.tracks.length,
+          duplicates: holdsEveryHaplotype(facet),
         })
   if (reference !== undefined && haplotypeBands !== undefined) {
     state.tracks = [reference]

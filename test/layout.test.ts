@@ -2743,6 +2743,29 @@ describe('layoutTubeMap', () => {
         ])
       })
 
+      it('bands them in no panel of the only sample there is, with reads or without', () => {
+        const oneSample = deduplicated.filter(
+          track => !track.name!.startsWith('HG2'),
+        )
+        for (const its of [[], reads]) {
+          const only = layoutTopology(nodes, oneSample, its, {
+            tubes: { stat: 'band' },
+          })!
+          const bands = [
+            '1 haplotype (100%): Node 1 → Node 3',
+            '1 haplotype (100%): Node 3 → Node 4',
+          ]
+          const [panel] = placeFacets(only, {
+            facet: { field: 'sample' },
+          }).panels
+          expect(labels(panel!.layout)).toEqual(bands)
+          expect(
+            labels(placeTubeMap(only, {}, { panel: panel!.facet })),
+          ).toEqual(bands)
+          expect(placeTubeMap(only).banded.tubes?.total).toBe(5)
+        }
+      })
+
       it('names one band by each id across the panels of a facet', () => {
         for (const field of ['sample', 'walk'] as const) {
           const named = new Map<number, Set<string>>()
