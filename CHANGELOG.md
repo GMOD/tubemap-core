@@ -1,3 +1,11 @@
+## [10.0.0](https://github.com/GMOD/tubemap-core/compare/v9.1.1...v10.0.0) (2026-12-25)
+
+### Features
+
+- **BREAKING** A haplotype of several walks counts once in a band, in the total its share is of and in its panel, by the largest count among its walks, as graph-fold counts it, where a band every haplotype takes read as 67% if one of two came in two pieces. A panel's haplotypeCount is now what its bands' shares are of: the whole view's counts each walk by its count, with the haplotypes identical to the reference, and a sample's own haplotypes are one each in its panel, where their shares counted other samples' on the same walk. haplotypesIn(tracks) gives hosts the same count ([6c16a6c](https://github.com/GMOD/tubemap-core/commit/6c16a6c09f747a3b50e5cbc96d97d25d5ab05434))
+- **BREAKING** PlaceTubeMap, placeFacets and the facet functions take a PlacementSpec, the read filter with facet and walks where they apply, so stating reads.show or reads.stat to a placement, which its topology fixed and which did nothing, is a type error. A whole spec still goes in ([f663842](https://github.com/GMOD/tubemap-core/commit/f66384262466a71f824797e7b427d521e1fcdc7b))
+- **BREAKING** Two nodes of one name, or two tracks or reads of one id, are refused by name. The later node answered to the name, so a walk took its length and bases for the other's, and a shape's id did not say whose it was. Number reads on from the haplotypes ([067e1a8](https://github.com/GMOD/tubemap-core/commit/067e1a88dabb93f95d5009b807c0516107ee9c30))
+
 ## [9.1.1](https://github.com/GMOD/tubemap-core/compare/v9.1.0...v9.1.1) (2026-12-25)
 
 ### Bug Fixes
