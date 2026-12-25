@@ -26,7 +26,7 @@ const edits: Mismatch[] = [
 
 function readThrough4(sequence: string[]): InputTrack {
   return {
-    id: 0,
+    id: 10,
     name: 'r1',
     type: 'read',
     sequence,

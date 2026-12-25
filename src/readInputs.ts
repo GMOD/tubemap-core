@@ -51,6 +51,25 @@ const isUnsized = ({ value, required = false }: Stated) =>
 const isFlag = (value: unknown) =>
   value === undefined || typeof value === 'boolean'
 
+// The first two of `items` with one key, or undefined where each has its own
+function sharing<T>(items: readonly T[], keyOf: (item: T) => unknown) {
+  const seen = new Map<unknown, T>()
+  for (const item of items) {
+    const key = keyOf(item)
+    const first = seen.get(key)
+    if (first !== undefined) {
+      return [first, item] as const
+    }
+    seen.set(key, item)
+  }
+  return undefined
+}
+
+const namesOf = (tracks: readonly InputTrack[]) => {
+  const names = tracks.flatMap(({ name }) => (name === undefined ? [] : [name]))
+  return names.length === 0 ? '' : `, ${names.join(' and ')}`
+}
+
 export function unreadInput(
   nodes: readonly InputNode[],
   tracks: readonly InputTrack[],
@@ -62,7 +81,10 @@ export function unreadInput(
   ].find(isUnsized)
   const banded = tracks.find(track => track.id >= BAND_ID_BASE)
   // a layout's own nodes have a hole at 0, which flatMap skips and find does not
-  const [unsaid] = nodes.flatMap(node => (isFlag(node.merge) ? [] : [node]))
+  const given = nodes.flatMap(node => [node])
+  const unsaid = given.find(node => !isFlag(node.merge))
+  const [twice] = sharing(given, node => node.name) ?? []
+  const alike = sharing(tracks, track => track.id)
   return unmigrated
     ? `Track ${unmigrated.name ?? unmigrated.id} states freq, which is count since 6.0: the haplotypes a track stands for`
     : unsized
@@ -71,5 +93,9 @@ export function unreadInput(
         ? `Track ${banded.name ?? banded.id} states id ${banded.id}, where ids from ${BAND_ID_BASE.toLocaleString('en-US')} up name bands`
         : unsaid
           ? `Node ${unsaid.name} states merge ${shown(unsaid.merge)}, where it takes true or false`
-          : undefined
+          : twice
+            ? `Two nodes are named ${twice.name}, where every node takes a name of its own`
+            : alike
+              ? `Two tracks or reads state id ${alike[0].id}${namesOf(alike)}, where each takes an id of its own`
+              : undefined
 }

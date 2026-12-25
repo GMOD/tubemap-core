@@ -315,6 +315,9 @@ headless rendering) are in its
   `firstNodeOffset`, `finalNodeCoverLength` or mismatch `pos` or `length` is not
   a number of 0 or more. A `count` of NaN gave bounds of NaN, and one of `"3"`
   was read as 3
+- The layout throws where two nodes share a name or two tracks or reads an id.
+  The later node answered to the name, so a walk took its length and bases for
+  the other's, and a shape's id did not say which track it was of
 - A haplotype that steps on no node is left out, as a read that steps on none
   already was
 

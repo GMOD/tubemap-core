@@ -519,7 +519,7 @@ describe('layoutTubeMap', () => {
   it('places reads under the haplotypes that carry them', () => {
     const reads: InputTrack[] = [
       {
-        id: 0,
+        id: 10,
         name: 'r1',
         type: 'read',
         sequence: ['1', '3'],
@@ -669,7 +669,7 @@ describe('layoutTubeMap', () => {
     const layout = layoutTubeMap(
       run,
       runTracks,
-      [{ id: 0, type: 'read', sequence: ['a', 'b', '1'], sourceTrackID: 1 }],
+      [{ id: 10, type: 'read', sequence: ['a', 'b', '1'], sourceTrackID: 1 }],
       { transform: MERGE },
     )!
     expect(layout.reads.map(r => r.sequence)).toEqual([['a']])
@@ -715,7 +715,7 @@ describe('layoutTubeMap', () => {
     const layout = layoutTubeMap(
       run,
       runTracks,
-      [{ id: 0, type: 'read', sequence: ['-4', '-2'], sourceTrackID: 1 }],
+      [{ id: 10, type: 'read', sequence: ['-4', '-2'], sourceTrackID: 1 }],
       { transform: MERGE },
     )!
     expect(layout.reads.map(r => [r.sequence, r.is_reverse])).toEqual([
@@ -737,8 +737,8 @@ describe('layoutTubeMap', () => {
         { id: 1, sequence: ['1', '-5', '3'], sourceTrackID: 0 },
       ],
       [
-        { id: 0, type: 'read', sequence: ['-5'], sourceTrackID: 1 },
-        { id: 1, type: 'read', sequence: ['5'], sourceTrackID: 1 },
+        { id: 10, type: 'read', sequence: ['-5'], sourceTrackID: 1 },
+        { id: 11, type: 'read', sequence: ['5'], sourceTrackID: 1 },
       ],
       { transform: MERGE },
     )!
@@ -747,8 +747,8 @@ describe('layoutTubeMap', () => {
     const strand = new Map(layout.reads.map(r => [r.id, r.is_reverse === true]))
     expect(strand).toEqual(
       new Map([
-        [0, false],
-        [1, true],
+        [10, false],
+        [11, true],
       ]),
     )
   })
@@ -759,7 +759,7 @@ describe('layoutTubeMap', () => {
       tracks,
       [
         {
-          id: 0,
+          id: 10,
           type: 'read',
           sequence: ['-4', '-2'],
           sourceTrackID: 1,
@@ -775,7 +775,7 @@ describe('layoutTubeMap', () => {
     const layout = layoutTubeMap(
       nodes,
       tracks,
-      [{ id: 0, type: 'read', sequence: ['1', '3'], sourceTrackID: 1 }],
+      [{ id: 10, type: 'read', sequence: ['1', '3'], sourceTrackID: 1 }],
       { transform: MERGE, reads: { show: false } },
     )!
     expect(layout.reads).toEqual([])
@@ -1038,6 +1038,28 @@ describe('layoutTubeMap', () => {
       )
       expect(withMismatch('length', Number.NaN)).toThrow(
         'Track r1 states a mismatch on node 1 of length NaN, where it takes a number of 0 or more',
+      )
+    })
+
+    it('throws where two nodes share a name', () => {
+      expect(() => layoutTubeMap([...nodes, { name: '2' }], tracks)).toThrow(
+        'Two nodes are named 2, where every node takes a name of its own',
+      )
+    })
+
+    it('throws where two tracks or reads share an id, whichever lists they are in', () => {
+      const [ref, alt] = [tracks[0]!, tracks[1]!]
+      expect(() => layoutTubeMap(nodes, [ref, { ...alt, id: 0 }])).toThrow(
+        'Two tracks or reads state id 0, ref and alt, where each takes an id of its own',
+      )
+      expect(() => layoutTubeMap(nodes, tracks, [{ ...read, id: 1 }])).toThrow(
+        'Two tracks or reads state id 1, alt and r1, where each takes an id of its own',
+      )
+      const unnamed = { id: 7, sequence: ['1'], sourceTrackID: 1 }
+      expect(() =>
+        layoutTubeMap(nodes, tracks, [unnamed, { ...unnamed }]),
+      ).toThrow(
+        'Two tracks or reads state id 7, where each takes an id of its own',
       )
     })
 

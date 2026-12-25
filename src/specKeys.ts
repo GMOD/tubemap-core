@@ -301,7 +301,8 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   id: {
     takes: 'a whole number',
     default: 'required',
-    description: "The track's id, which its shapes carry",
+    description:
+      "The track's id, which its shapes carry and no other track or read may state",
   },
   name: { takes: 'text', default: 'none', description: "The track's name" },
   sequence: {
