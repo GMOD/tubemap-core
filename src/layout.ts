@@ -424,12 +424,15 @@ function arrangeTopology(
   generateTrackIndexSequences(state, state.tracks)
   generateTrackIndexSequences(state, state.reads)
   state.tracks = orientedHaplotypes(state, state.tracks, state.tracks[0]!)
+  // before any node has an order, so that a read orders the nodes it visits
+  // the same way whichever strand it is stored on
+  reverseReversedReads(state)
+  generateTrackIndexSequences(state, state.reads)
   generateNodeWidth(state)
 
   if (state.config.merge) {
     generateNodeSuccessors(state)
     generateNodeOrder(state)
-    reverseReversedReads(state)
     mergeChains(state)
   }
 

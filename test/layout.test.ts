@@ -406,6 +406,19 @@ describe('layoutTubeMap', () => {
     )
   })
 
+  it('lays out beside a reverse read whose edits name a node it was not given', () => {
+    const read: InputTrack = {
+      id: 5,
+      name: 'r',
+      sequence: ['-4', '-3'],
+      sourceTrackID: 1,
+      sequenceNew: [{ nodeName: '-9', mismatches: [] }],
+    }
+    const layout = layoutTubeMap(nodes, tracks, [read])!
+    expect(layout.reads.map(({ name }) => name)).toEqual(['r'])
+    expect(readMismatches(layout)).toEqual([])
+  })
+
   it('stacks a read that states a haplotypeShare with the reads, not over them as a band', () => {
     const reads = [5, 6, 7].map(id => ({
       id,
@@ -420,6 +433,38 @@ describe('layoutTubeMap', () => {
     expect(layoutTubeMap(nodes, tracks, stated)!.shapes).toEqual(
       layoutTubeMap(nodes, tracks, reads)!.shapes,
     )
+  })
+
+  it('draws a read through an insertion the same whichever strand it is stored on', () => {
+    const inserted = { name: 'x', seq: 'ACGTACGTAC' }
+    const ref: InputTrack = {
+      id: 0,
+      name: 'ref',
+      sequence: ['1', '4'],
+      sourceTrackID: 0,
+    }
+    const read = {
+      id: 5,
+      name: 'r',
+      sourceTrackID: 1,
+      sequence: ['1', 'x', '4'],
+      firstNodeOffset: 1,
+      finalNodeCoverLength: 3,
+    }
+    const turned = {
+      ...read,
+      sequence: ['-4', '-x', '-1'],
+      firstNodeOffset: 2,
+      finalNodeCoverLength: 3,
+    }
+    for (const transform of [[], MERGE]) {
+      const lay = (reads: InputTrack[]) =>
+        layoutTubeMap([...nodes, inserted], [ref], reads, { transform })!
+      expect(lay([read]).shapes.turns).toEqual([])
+      expect(lay([turned]).shapes).toEqual(lay([read]).shapes)
+      expect(lay([turned]).reads[0]!.is_reverse).toBe(true)
+      expect(lay([turned, { ...read, id: 6 }]).shapes.turns).toEqual([])
+    }
   })
 
   it('draws no lane change where a tube of an uneven width keeps its height', () => {

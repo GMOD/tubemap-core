@@ -63,10 +63,13 @@ export function reverseReversedReads(
     }
     for (const entry of read.sequenceNew ?? []) {
       entry.nodeName = forward(entry.nodeName)
-      const { sequenceLength } = nodeByName(state, entry.nodeName)
-      entry.mismatches = entry.mismatches.map(mm =>
-        mirroredMismatch(mm, sequenceLength),
-      )
+      // readMismatches draws none of the edits on a node that was not given
+      const node = state.nodes[state.nodeMap.get(entry.nodeName) ?? 0]
+      if (node !== undefined) {
+        entry.mismatches = entry.mismatches.map(mm =>
+          mirroredMismatch(mm, node.sequenceLength),
+        )
+      }
     }
 
     const firstOffset = read.firstNodeOffset ?? 0

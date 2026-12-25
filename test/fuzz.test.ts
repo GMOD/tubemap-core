@@ -16,6 +16,7 @@ import { fuzzGraph } from './fuzzGraphs.ts'
 
 import type { TubeMapLayout, TubeMapSpec } from '../src/layout.ts'
 import type { LayoutNode, TrackRectangle, TrackType } from '../src/types.ts'
+import type { FuzzGraph } from './fuzzGraphs.ts'
 
 const SEEDS = Number(process.env.FUZZ_SEEDS ?? 20)
 const FIRST_SEED = Number(process.env.FUZZ_FIRST_SEED ?? 1)
@@ -175,6 +176,39 @@ function curvesCrossingBetweenTheSamePlaces(layout: TubeMapLayout) {
   )
 }
 
+// The reads that run on one strand of the map, and the same reads with every
+// other one stored on the opposite strand. The layout turns the nodes the
+// reference first walks backwards, so those count as read the other way.
+function readsOfOneStrand({ nodes, tracks, reads }: FuzzGraph) {
+  const lengths = new Map(nodes.map(({ name, seq }) => [name, seq.length]))
+  const first = new Map(
+    tracks[0]!.sequence.toReversed().map(step => [forward(step), step]),
+  )
+  const strandOf = (step: string) =>
+    first.get(forward(step))?.startsWith('-') === true
+      ? !step.startsWith('-')
+      : step.startsWith('-')
+  const forwardReads = reads.flatMap(({ sequenceNew: _, ...read }) =>
+    new Set(read.sequence.map(strandOf)).size === 1 ? [read] : [],
+  )
+  const from = (step: string, offset = 0) =>
+    lengths.get(forward(step))! - offset
+  const turnedReads = forwardReads.map((read, i) =>
+    i % 2 === 0
+      ? {
+          ...read,
+          sequence: read.sequence.map(flip).toReversed(),
+          firstNodeOffset: from(
+            read.sequence.at(-1)!,
+            read.finalNodeCoverLength,
+          ),
+          finalNodeCoverLength: from(read.sequence[0]!, read.firstNodeOffset),
+        }
+      : read,
+  )
+  return { forwardReads, turnedReads }
+}
+
 const drawing = ({ shapes, nodes, tracks, bounds }: TubeMapLayout) => ({
   shapes,
   nodes,
@@ -230,6 +264,19 @@ describe.each(seeds)('graph %i', seed => {
           storedReverse(layoutTubeMap(nodes, turned, reads, spec)!),
         ).toEqual(storedReverse(laidOut()))
       }
+    })
+
+    it('draws the same whichever strand a read is stored on', () => {
+      const { forwardReads, turnedReads } = readsOfOneStrand(graph)
+      const { shapes, bounds } = layoutTubeMap(
+        nodes,
+        tracks,
+        forwardReads,
+        spec,
+      )!
+      const turned = layoutTubeMap(nodes, tracks, turnedReads, spec)!
+      expect(turned.bounds).toEqual(bounds)
+      expect(turned.shapes).toEqual(shapes)
     })
 
     it('draws no lane change between two rows at one height', () => {

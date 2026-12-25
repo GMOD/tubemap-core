@@ -210,6 +210,11 @@ headless rendering) are in its
 - The pass that straightens the reference reverse-complements each node it
   turns, keeping lower case and IUPAC codes; upstream only reverses the sequence
   (`378eaf4`)
+- Reads stored on the reverse strand are turned around before the nodes are
+  ordered, so a read orders them the same way whichever strand it is stored on.
+  Upstream turns them after, unless it merges nodes, so one through an insertion
+  could draw as a loop. A read that crosses an inversion can still order them by
+  how it is stored
 - The straightening pass turns reads around with the nodes it turns; upstream
   leaves their reverse visits in place, which produce a double turnaround
   (`497c2d5`)
