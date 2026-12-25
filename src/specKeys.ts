@@ -349,7 +349,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
     takes: 'a list of `{ nodeName, mismatches }`',
     default: 'none',
     description:
-      "A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out",
+      "A read's mismatches by the node visited, in the order of its visits, which `readMismatches` places; a visit with none may be left out, but not of a read that visits a node twice",
   },
   firstNodeOffset: {
     takes: 'bases',

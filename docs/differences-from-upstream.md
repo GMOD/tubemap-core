@@ -284,6 +284,9 @@ headless rendering) are in its
 - A track passed among the reads is a read whatever its `type`. One with no
   `type` drew as a haplotype, from 20 px before its first node to 20 px past its
   last whatever its offsets, and `readMismatches` placed none of its edits
+- `readMismatches` marks a soft clip by the visit an insertion is on. It went by
+  the entry's place in `sequenceNew`, so where visits with no edit were left out
+  it marked insertions inside a read
 - `readMismatches` reads an unset `firstNodeOffset` or `finalNodeCoverLength` as
   0 when it marks a soft clip, as the layout does when it places the read
 - `mergeNodes` accepts a read without `sequenceNew` (`e0131a2`), and one whose

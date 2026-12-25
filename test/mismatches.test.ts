@@ -49,6 +49,41 @@ function layoutWith(read: InputTrack) {
 }
 
 describe('readMismatches', () => {
+  it('marks a soft clip by the visit an insertion is on, where visits with no edit are left out', () => {
+    const through = (at: string, pos: number, covered = 5) => {
+      const entries = ['1', '2', '4'].map(nodeName => ({
+        nodeName,
+        mismatches:
+          nodeName === at ? [{ type: 'insertion', pos, seq: 'GG' }] : [],
+      })) satisfies InputTrack['sequenceNew']
+      const softClips = (sequenceNew: InputTrack['sequenceNew']) =>
+        readMismatches(
+          layoutTubeMap(nodes, tracks, [
+            {
+              id: 5,
+              name: 'r',
+              sequence: ['1', '2', '4'],
+              sourceTrackID: 1,
+              firstNodeOffset: 0,
+              finalNodeCoverLength: covered,
+              sequenceNew: sequenceNew!,
+            },
+          ])!,
+        ).map(({ softClip }) => softClip)
+      const [listed, edited] = [
+        softClips(entries),
+        softClips(entries.filter(({ mismatches }) => mismatches.length > 0)),
+      ]
+      expect(edited).toEqual(listed)
+      return listed
+    }
+    expect(through('1', 0)).toEqual([true])
+    expect(through('2', 0)).toEqual([false])
+    expect(through('2', 1, 1)).toEqual([false])
+    expect(through('4', 0)).toEqual([false])
+    expect(through('4', 5)).toEqual([true])
+  })
+
   it('places each edit at its bases within the node, on the read', () => {
     const { layout, node4, base } = layoutWith(readThrough4(['1', '4']))
     const [sub, del, ins] = readMismatches(layout)
