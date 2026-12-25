@@ -274,9 +274,9 @@ A haplotype or a read; the read fields are those vg extracts.
 | `id` | a whole number | required | The track's id, which its shapes carry |
 | `name` | text | none | The track's name |
 | `sequence` | a list of node names | required | The nodes it steps on, in order; `-name` is a reverse visit. A haplotype or read that steps on none is left out |
-| `type` | `haplotype`, `read` | `haplotype` | Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states |
+| `type` | `haplotype`, `read` | `haplotype` | Whether a track among the haplotypes is a haplotype or a read, which is laid out with the reads: it is left out where no chain of reads joins it to a haplotype, and it is not the ruler's track. A track passed among the reads is a read whatever it states |
 | `count` | a number of 0 or more | none | How many haplotypes share the walk, which a tube width by `count` and a band read |
-| `hidden` | `true`, `false` | `false` | Leave the haplotype out of the layout |
+| `hidden` | `true`, `false` | `false` | Leave the haplotype, or a read among the haplotypes, out of the layout |
 | `sourceTrackID` | a whole number | required | The file it came from; reads stack by it, and the first haplotype's, track 0's, is the reference |
 | `indexOfFirstBase` | a whole number | none | The coordinate of its first base, which makes it the ruler's track |
 | `isCompletelyReverse` | `true`, `false` | none | Carried through for the host, and flipped on a haplotype the layout turns to run with the reference |

@@ -276,8 +276,11 @@ headless rendering) are in its
 - `small` gave nodes under 94 bp a width of −8, `compressed` gave an empty node
   −Infinity, and a `count` of 0 gave a tube −Infinity; widths now stop at 0
   (`f770b10`)
-- An input track typed `read` no longer splices the wrong read and crashes lane
-  assignment (`0e0eed4`)
+- A track typed `read` among the haplotypes is laid out with the reads. Upstream
+  splices the wrong read and crashes lane assignment (`0e0eed4`), and through
+  9.1.0 one crashed here where nodes merged
+- A node that states an `x` or a `y` of its own, as one from an earlier layout
+  does, is placed as any other is. It gave bounds of NaN
 - A tube of a fractional width runs straight where it keeps its height. Its
   height was compared exactly, so rounding broke it into flat curves, more than
   half the curves of a map at 2.3 px a tube

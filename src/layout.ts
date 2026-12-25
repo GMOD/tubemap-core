@@ -57,6 +57,7 @@ import type {
   LayoutState,
   BandMeta,
   Bandings,
+  MaybeUnset,
   TubeMapTopology,
 } from './state.ts'
 import type { Turns } from './turns.ts'
@@ -223,10 +224,11 @@ interface Placement {
 // its band widths' scale
 const measurements = new WeakMap<TubeMapTopology, Placement>()
 
-// Merge, order and orient the nodes under the visible `inputTracks` and,
-// unless `reads.show` is false, every primary alignment in `inputReads`, then size them and
-// fix their x positions. Undefined when nothing visible is left to draw.
-// Neither input is modified. Track 0 is the reference the layout straightens.
+// Merge, order and orient the nodes under the visible haplotypes of
+// `inputTracks` and, unless `reads.show` is false, every primary alignment in
+// `inputReads` or typed `read` in `inputTracks`, then size them and fix their x
+// positions. Undefined when no visible haplotype is left. No input is modified.
+// Track 0, the first haplotype, is the reference the layout straightens.
 // The x gaps between order slots make room for the tracks' turns and slopes,
 // so the topology takes its x positions from placing every track and read.
 export function layoutTopology(
@@ -312,18 +314,46 @@ function mergeChains(state: LayoutState): number {
 
 // Copies of the tracks, each with arrays and edits of its own: a clone keeps
 // what two tracks share as one, and the passes that turn and merge nodes would
-// edit it twice. Cloned as one list, so whatever else they share is copied once
+// edit it twice. Cloned as one list, so whatever else they share is copied once.
+// A track of an earlier layout loses the width and share it was given there,
+// which would size and stack a read as the band it is not
 const ownTracks = (tracks: readonly InputTrack[]) =>
-  (structuredClone(tracks) as Track[]).map(track => ({
-    ...track,
-    sequence: [...track.sequence],
-    ...(track.sequenceNew && {
-      sequenceNew: track.sequenceNew.map(entry => ({
-        ...entry,
-        mismatches: entry.mismatches.map(mismatch => ({ ...mismatch })),
-      })),
-    }),
-  }))
+  (structuredClone(tracks) as Track[]).map(track => {
+    const own: MaybeUnset<Track, 'width'> = {
+      ...track,
+      sequence: [...track.sequence],
+      ...(track.sequenceNew && {
+        sequenceNew: track.sequenceNew.map(entry => ({
+          ...entry,
+          mismatches: entry.mismatches.map(mismatch => ({ ...mismatch })),
+        })),
+      }),
+    }
+    delete own.width
+    delete own.haplotypeShare
+    return own as Track
+  })
+
+// Copies of the nodes with the fields an input states and no others: the passes
+// take a node with an x or a y for one they have placed
+const ownNode = ({
+  name,
+  seq,
+  sequenceLength,
+  boxWidth,
+  merge,
+}: InputNode): LayoutNode => {
+  const bases = seq ?? ''
+  const own: InputNode & Pick<LayoutNode, 'members'> = {
+    name,
+    seq: bases,
+    sequenceLength: sequenceLength ?? bases.length,
+    ...(boxWidth !== undefined && { boxWidth }),
+    ...(merge !== undefined && { merge }),
+    members: [name],
+  }
+  return own as LayoutNode
+}
 
 function arrangeTopology(
   inputNodes: readonly InputNode[],
@@ -349,24 +379,28 @@ function arrangeTopology(
   // index. Internally in e.g. a path's indexSequence we need to reference
   // nodes by *signed* index, so index 0 can never be used: budge everything
   // down and leave a hole (rather than an `undefined` entry) at 0, which we
-  // won't iterate over. Made after the copy, because not every structuredClone
-  // keeps a hole.
-  structuredClone(inputNodes).forEach((node, i) => {
-    node.seq ??= ''
-    node.sequenceLength ??= node.seq.length
-    state.nodes[i + 1] = Object.assign(node, {
-      members: [node.name],
-    }) as LayoutNode
+  // won't iterate over. A hole in the input, as an earlier layout's nodes have,
+  // is closed up: merging nodes reads every index past 0.
+  let index = 0
+  inputNodes.forEach(node => {
+    index += 1
+    state.nodes[index] = ownNode(node)
   })
+  const shown = inputTracks.filter(track => track.hidden !== true)
+  const steps = (track: InputTrack) => track.sequence.length > 0
   state.tracks = ownTracks(
-    inputTracks.filter(
-      track => track.hidden !== true && track.sequence.length > 0,
-    ),
+    shown.filter(track => track.type !== 'read' && steps(track)),
   )
-  // Secondary alignments never draw, so drop them before the deep copy, the
-  // most expensive step in a redraw.
+  // A read passed among the haplotypes is laid out with the reads. Secondary
+  // alignments never draw, so drop them before the deep copy, the most
+  // expensive step in a redraw.
   state.reads = state.config.showReads
-    ? ownTracks(inputReads.filter(read => read.is_secondary !== true))
+    ? ownTracks(
+        shown
+          .filter(track => track.type === 'read')
+          .concat(inputReads)
+          .filter(read => read.is_secondary !== true && steps(read)),
+      )
     : []
 
   if (state.tracks.length === 0) {

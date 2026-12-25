@@ -266,9 +266,7 @@ const NARROW_WIDTH = 4
 function logTubeWidth(track: TopologyTrack, invalid: number) {
   return track.count !== undefined
     ? Math.round((Math.log(Math.max(track.count, 1)) + 1) * NARROW_WIDTH)
-    : track.type === 'read'
-      ? NARROW_WIDTH
-      : invalid
+    : invalid
 }
 
 export function calculateTrackWidth(
@@ -295,11 +293,7 @@ export function calculateTrackWidth(
           ? 1
           : Math.max(1, Math.round(track.count ?? 1))
       track.width =
-        track.type === 'read'
-          ? NARROW_WIDTH
-          : sizing.by === 'value'
-            ? sizing.px
-            : haplotypes * sizing.pxPerHaplotype
+        sizing.by === 'value' ? sizing.px : haplotypes * sizing.pxPerHaplotype
     }
   }
 }

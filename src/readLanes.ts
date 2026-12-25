@@ -22,11 +22,9 @@ export function generateReadOnlyNodeAttributes(state: LayoutState): void {
 
   // for order values where there is no node with haplotypes, orderY is calculated via tracks
   state.tracks.forEach(track => {
-    if (track.type === 'haplotype') {
-      track.path.forEach(step => {
-        setMapToMax(orderY, step.order, (step.y ?? 0) + track.width)
-      })
-    }
+    track.path.forEach(step => {
+      setMapToMax(orderY, step.order, (step.y ?? 0) + track.width)
+    })
   })
 
   state.nodes.forEach((node: MaybeUnplacedNode, i) => {

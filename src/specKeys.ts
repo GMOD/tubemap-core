@@ -314,7 +314,7 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
     takes: '`haplotype`, `read`',
     default: '`haplotype`',
     description:
-      'Whether a track among the haplotypes is a haplotype or a read; a track passed among the reads is a read whatever it states',
+      "Whether a track among the haplotypes is a haplotype or a read, which is laid out with the reads: it is left out where no chain of reads joins it to a haplotype, and it is not the ruler's track. A track passed among the reads is a read whatever it states",
   },
   count: {
     takes: 'a number of 0 or more',
@@ -325,7 +325,8 @@ export const INPUT_TRACK_KEYS: Record<keyof InputTrack, KeyDoc> = {
   hidden: {
     takes: '`true`, `false`',
     default: '`false`',
-    description: 'Leave the haplotype out of the layout',
+    description:
+      'Leave the haplotype, or a read among the haplotypes, out of the layout',
   },
   sourceTrackID: {
     takes: 'a whole number',

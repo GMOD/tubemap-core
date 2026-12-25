@@ -367,6 +367,61 @@ describe('layoutTubeMap', () => {
     expect(switched(tracks)).toEqual([])
   })
 
+  it('places nodes that state an x and a y of their own as it does any other', () => {
+    const reads: InputTrack[] = [
+      { id: 5, name: 'r', sequence: ['1', '3', '4'], sourceTrackID: 1 },
+    ]
+    const stray: InputNode = { name: 'stray', seq: 'A' }
+    const placed = [...nodes, stray].map(node => ({ ...node, x: 9999, y: 0 }))
+    expect(layoutTubeMap(placed, [tracks[0]!], reads)).toEqual(
+      layoutTubeMap([...nodes, stray], [tracks[0]!], reads),
+    )
+  })
+
+  it('lays out the nodes, tracks and reads of its own output as it did the first time', () => {
+    const reads: InputTrack[] = [
+      { id: 5, name: 'r', sequence: ['1', '3', '4'], sourceTrackID: 1 },
+    ]
+    const banded: TubeMapSpec = {
+      tubes: { stat: 'band' },
+      reads: { stat: 'band' },
+    }
+    const first = layoutTubeMap(nodes, tracks, reads)!
+    const haplotypes = first.tracks.filter(({ type }) => type !== 'read')
+    expect(layoutTubeMap(first.nodes, haplotypes, first.reads)!.shapes).toEqual(
+      layoutTubeMap(nodes, haplotypes, reads)!.shapes,
+    )
+    const wide = first.reads.map(read => ({ ...read, width: 50 }))
+    expect(layoutTubeMap(nodes, tracks, wide)!.shapes).toEqual(first.shapes)
+    expect(
+      layoutTubeMap(first.nodes, haplotypes, wide, banded)!.shapes,
+    ).toEqual(layoutTubeMap(nodes, haplotypes, reads, banded)!.shapes)
+  })
+
+  it('merges the nodes of its own output, which have a hole at 0', () => {
+    const merge = { transform: MERGE }
+    const first = layoutTubeMap(run, runTracks)!
+    expect(layoutTubeMap(first.nodes, runTracks, [], merge)).toEqual(
+      layoutTubeMap(run, runTracks, [], merge),
+    )
+  })
+
+  it('stacks a read that states a haplotypeShare with the reads, not over them as a band', () => {
+    const reads = [5, 6, 7].map(id => ({
+      id,
+      sequence: ['1', '3'],
+      sourceTrackID: 1,
+    }))
+    const stated = reads.map(read =>
+      read.id === 7
+        ? { ...read, haplotypeShare: { count: 1, total: 2 } }
+        : read,
+    )
+    expect(layoutTubeMap(nodes, tracks, stated)!.shapes).toEqual(
+      layoutTubeMap(nodes, tracks, reads)!.shapes,
+    )
+  })
+
   it('draws no lane change where a tube of an uneven width keeps its height', () => {
     const { nodes: many, tracks: walks } = readGraph(
       'hprc-chr14-inversion.json',
@@ -379,6 +434,41 @@ describe('layoutTubeMap', () => {
       )
     expect(flat(2)).toEqual([])
     expect(flat(2.3)).toEqual([])
+  })
+
+  it('lays out a read passed among the haplotypes as one passed among the reads', () => {
+    const read: InputTrack = {
+      id: 5,
+      name: 'r',
+      type: 'read',
+      sequence: ['b', '1'],
+      sourceTrackID: 1,
+      firstNodeOffset: 1,
+      finalNodeCoverLength: 2,
+    }
+    const inside = { ...read, id: 6, name: 'inside', sequence: ['b'] }
+    const back = { ...read, id: 7, name: 'back', sequence: ['-1', '-b'] }
+    for (const transform of [[], MERGE]) {
+      const spec = { transform }
+      const among = [read, inside, back]
+      expect(layoutTubeMap(run, [...runTracks, ...among], [], spec)).toEqual(
+        layoutTubeMap(run, runTracks, among, spec),
+      )
+      // the reference is the first haplotype, wherever a read comes
+      expect(layoutTubeMap(run, [...among, ...runTracks], [], spec)).toEqual(
+        layoutTubeMap(run, runTracks, among, spec),
+      )
+    }
+    expect(layoutTubeMap(run, [read])).toBeUndefined()
+    for (const left of [
+      { hidden: true },
+      { is_secondary: true },
+      { sequence: [] },
+    ]) {
+      expect(
+        layoutTubeMap(run, [...runTracks, { ...read, ...left }])!.reads,
+      ).toEqual([])
+    }
   })
 
   it('places reads under the haplotypes that carry them', () => {
