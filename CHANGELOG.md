@@ -1,3 +1,13 @@
+## [9.1.1](https://github.com/GMOD/tubemap-core/compare/v9.1.0...v9.1.1) (2026-12-25)
+
+### Bug Fixes
+
+- A tube of an uneven width, 2.3 px or a count's share of one, runs straight where it keeps its height, where rounding broke it into flat curves, more than half the curves of a map of an HPRC chr15 region at 2.3 px a tube. The curves beside them in a gap spread their turns without them, so at such widths most that change draw thicker and some thinner; whole px draw as they did ([c47ed3d](https://github.com/GMOD/tubemap-core/commit/c47ed3dee743c87e28a03786a591317fc5219c48))
+- ReadMismatches marks an insertion a soft clip by the visit it is on, where it went by the entry's place in sequenceNew and marked one inside a read whose visits with no edit are left out ([4381401](https://github.com/GMOD/tubemap-core/commit/4381401551476fa550f5c972dd1685dd54265a3f))
+- The panel of the only sample there is bands that sample's haplotypes alone, where it banded those that share the reference's walk too, as a panel beside another sample's does not ([bbb8559](https://github.com/GMOD/tubemap-core/commit/bbb85597356aa76e5cf40c90130b4947a2a9c264))
+- A read passed among the haplotypes is laid out with the reads, 7 px wide and under their filters, where it crashed or was misplaced once nodes merged. Nodes are taken by the fields an input states, so one with an x or a y of its own no longer gives bounds of NaN, and an earlier layout's nodes, which have a hole at 0, merge where they crashed ([53d6da5](https://github.com/GMOD/tubemap-core/commit/53d6da5b1cc0d972289bc97f268d3fa782684f5a))
+- A read draws the same whichever strand it is stored on, where without the merge step one stored on the reverse strand could put the node it inserts in its neighbour's column and loop. The node takes a column of its own, as a forward read gives it, which can stack the haplotypes in another order. A read that crosses an inversion still draws by how it is stored ([b592cdc](https://github.com/GMOD/tubemap-core/commit/b592cdc2dcd59648f2b52bcb2b8d2653cc1a3235))
+
 ## [9.1.0](https://github.com/GMOD/tubemap-core/compare/v9.0.0...v9.1.0) (2026-12-24)
 
 ### Bug Fixes
