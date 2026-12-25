@@ -1,5 +1,13 @@
 // Bands: one synthetic read per edge, standing for every read or haplotype that
 // crosses it
+import { groupBy } from './groupBy.ts'
+import {
+  besideReference,
+  haplotypeKey,
+  haplotypesOf,
+  haplotypesOfSample,
+  sumByHaplotype,
+} from './haplotypes.ts'
 import { BAND_ID_BASE } from './readInputs.ts'
 import { READ_WIDTH } from './readLanes.ts'
 
@@ -33,8 +41,16 @@ export function buildBands(
   state: LayoutState,
   source: Track[],
   unit: BandUnit,
-  firstId: number,
-  busiestElsewhere = 0,
+  {
+    firstId,
+    busiestElsewhere = 0,
+    standsFor = haplotypesOf,
+  }: {
+    firstId: number
+    busiestElsewhere?: number | undefined
+    // how many reads or haplotypes the label and the share count a track as
+    standsFor?: (track: Track) => number
+  },
 ): { bands: Track[]; total: number; busiest: number } {
   // Aggregate by signed-edge key. Preserve orientation so e.g. (+A→+B) and
   // (-B→-A) stack as separate bands — they're different visual flows.
@@ -43,16 +59,21 @@ export function buildBands(
     dSigned: number
     sName: string
     dName: string
-    // distinct walks, so a walk that loops back over an edge, or crosses it
-    // both ways unstranded, counts once
+    // distinct reads or haplotypes, so a walk that loops back over an edge, or
+    // crosses it both ways unstranded, counts once, as a haplotype does whose
+    // pieces each cross it
     count: number
-    // every crossing, loops included, which is what sizes the band
+    // every crossing, loops included
     crossings: number
+    // every crossing by the haplotypes a deduplicated walk stands for, which
+    // sizes the band, in one sample's panel as in the whole view
+    flow: number
     sourceTrackID: number
-    lastSource: number
+    // the read or haplotype counted last, and by how much
+    holder: readonly Track[] | undefined
+    held: number
   }
   const edges = new Map<number, EdgeAgg>()
-  let total = 0
   // One number per signed edge: signed indices run from -span to span.
   const span = state.nodes.length
   const edgeKey = (s: number, d: number): number =>
@@ -61,14 +82,11 @@ export function buildBands(
   // graph connection, so both collapse into the smaller of their two keys;
   // whichever orientation is seen first determines the visual band direction.
   const unstrand = state.config.unstrand
-  for (const [sourceIndex, item] of source.entries()) {
-    // a deduplicated walk stands for `count` identical haplotypes
-    const weight = Math.max(item.count ?? 1, 1)
-    total += weight
+  const crossed = new Map<Track, EdgeAgg[]>()
+  for (const item of source) {
     const seq = item.indexSequence
-    if (seq.length < 2) {
-      continue
-    }
+    const across: EdgeAgg[] = []
+    crossed.set(item, across)
     for (let i = 0; i < seq.length - 1; i += 1) {
       const sSigned = seq[i]!
       const dSigned = seq[i + 1]!
@@ -77,35 +95,56 @@ export function buildBands(
       const key = unstrand
         ? Math.min(edgeKey(sSigned, dSigned), edgeKey(-dSigned, -sSigned))
         : edgeKey(sSigned, dSigned)
-      const existing = edges.get(key)
-      if (existing === undefined) {
-        edges.set(key, {
+      let edge = edges.get(key)
+      if (edge === undefined) {
+        edge = {
           sSigned,
           dSigned,
           sName: sSigned < 0 ? `-${srcNode.name}` : srcNode.name,
           dName: dSigned < 0 ? `-${dstNode.name}` : dstNode.name,
-          count: weight,
-          crossings: weight,
+          count: 0,
+          crossings: 0,
+          flow: 0,
           sourceTrackID: item.sourceTrackID,
-          lastSource: sourceIndex,
-        })
-      } else {
-        existing.crossings += weight
-        if (existing.lastSource !== sourceIndex) {
-          existing.count += weight
-          existing.lastSource = sourceIndex
+          holder: undefined,
+          held: 0,
+        }
+        edges.set(key, edge)
+      }
+      edge.crossings += standsFor(item)
+      edge.flow += haplotypesOf(item)
+      across.push(edge)
+    }
+  }
+
+  // One read or haplotype at a time, so that an edge need only remember the last
+  const holders =
+    unit === 'haplotype'
+      ? [...groupBy(source, haplotypeKey).values()]
+      : source.map(read => [read])
+  let total = 0
+  for (const holder of holders) {
+    total += sumByHaplotype(holder, standsFor)
+    for (const item of holder) {
+      const weight = standsFor(item)
+      for (const edge of crossed.get(item)!) {
+        const held = edge.holder === holder ? edge.held : 0
+        if (weight > held) {
+          edge.count += weight - held
+          edge.holder = holder
+          edge.held = weight
         }
       }
     }
   }
 
   // A band's width grows from BAND_MIN_WIDTH to BAND_MAX_WIDTH with the square
-  // root of its crossings over the busiest edge's, so one heavy edge does not
+  // root of its flow over the busiest edge's, so one heavy edge does not
   // thin the rest to nothing. The busiest edge is the topology's, so a band is
   // as wide in a panel or under a read filter as in the whole view.
   let maxEdgeCount = busiestElsewhere
   for (const edge of edges.values()) {
-    maxEdgeCount = Math.max(maxEdgeCount, edge.crossings)
+    maxEdgeCount = Math.max(maxEdgeCount, edge.flow)
   }
   const BAND_MIN_WIDTH = READ_WIDTH
   const BAND_MAX_WIDTH = 60
@@ -160,7 +199,7 @@ export function buildBands(
       indexSequence: [],
       path: [],
       // assignReadsToNodes keeps a width already set
-      width: widthForCount(edge.crossings),
+      width: widthForCount(edge.flow),
       firstNodeOffset: srcLen,
       finalNodeCoverLength: 0,
       sequenceNew: [
@@ -180,14 +219,6 @@ export function buildBands(
   return { bands: synthetic, total, busiest: maxEdgeCount }
 }
 
-export function laneReference(state: LayoutState): Track {
-  const ruler =
-    state.trackForRuler === undefined
-      ? undefined
-      : state.tracks.find(track => track.name === state.trackForRuler)
-  return ruler ?? state.tracks[0]!
-}
-
 // Band every haplotype but the reference, which keeps its lane and the ruler.
 // Undefined when no alternate crosses an edge: a haplotype that stays on one
 // node makes no band, and its node would get no y from the read overlay.
@@ -197,31 +228,27 @@ export function bandHaplotypes(
   {
     firstId,
     busiestElsewhere,
-    duplicates,
+    everyHaplotype,
   }: {
     firstId: number
     busiestElsewhere: number | undefined
-    duplicates: boolean
+    everyHaplotype: boolean
   },
 ) {
   // A deduplicated reference walk also stands for the haplotypes identical to
   // it through the window; where every haplotype is placed, those belong in
   // the bands, not the reference lane.
-  const refDuplicates = duplicates ? (ref.count ?? 1) - 1 : 0
-  const altHaplotypes = state.tracks.filter(track => track !== ref)
-  if (refDuplicates > 0) {
-    altHaplotypes.push({ ...ref, count: refDuplicates })
-  }
+  const altHaplotypes = everyHaplotype
+    ? besideReference(state.tracks, ref)
+    : state.tracks.filter(track => track !== ref)
   if (altHaplotypes.length === 0) {
     return undefined
   }
-  const banding = buildBands(
-    state,
-    altHaplotypes,
-    'haplotype',
+  const banding = buildBands(state, altHaplotypes, 'haplotype', {
     firstId,
     busiestElsewhere,
-  )
+    standsFor: everyHaplotype ? haplotypesOf : haplotypesOfSample,
+  })
   return banding.bands.length > 0 ? banding : undefined
 }
 

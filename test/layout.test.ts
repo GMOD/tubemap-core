@@ -2432,6 +2432,7 @@ describe('layoutTubeMap', () => {
           ['GRCh38#0#chr1'],
         ])
         expect(panels.map(p => p.haplotypeCount)).toEqual([2, 1, 1, 0])
+        expect(placeFacets(withReads).panels[0]!.haplotypeCount).toBe(4)
         expect(panels.map(p => p.readCount)).toEqual([0, 0, 0, 4])
         expect(names(panels[3]!.layout)).toEqual(names(all))
         for (const panel of panels) {
@@ -2472,7 +2473,7 @@ describe('layoutTubeMap', () => {
             .sort(),
         )
         expect(shares).toEqual([
-          ['1>2 2/3', '1>3 1/3', '2>4 1/3', '3>4 1/3'],
+          ['1>2 1/2', '1>3 1/2', '2>4 1/2', '3>4 1/2'],
           ['1>3 1/1', '3>4 1/1'],
           ['1>3 1/1', '3>4 1/1'],
         ])
@@ -2481,6 +2482,38 @@ describe('layoutTubeMap', () => {
         expect(
           new Set(panels.flatMap(p => [...p.layout.bandMeta.keys()])),
         ).toEqual(new Set(ids))
+      })
+
+      it("counts in each panel the haplotypes its bands' shares are of, one in pieces once and a deduplicated walk by its count", () => {
+        const counts = [3, undefined, 4, 2, 6, 5]
+        const counted = samples.map((track, i) => ({
+          ...track,
+          ...(counts[i] !== undefined && { count: counts[i] }),
+        }))
+        const banded = layoutTopology(nodes, counted, reads, {
+          tubes: { stat: 'band' },
+        })!
+        const totals = (facet: TubeMapSpec['facet']) =>
+          placeFacets(banded, { facet }).panels.map(panel => [
+            panel.haplotypeCount,
+            panel.layout.banded.tubes?.total ?? 0,
+          ])
+        // HG1#1's 4, the larger of HG1#2's 2 and 5, then HG2#1 and Track X's
+        // 6, and the 2 haplotypes identical to the reference
+        expect(totals(undefined)).toEqual([[18, 18]])
+        // HG1 has two haplotypes, whatever other samples' share its walks
+        expect(totals({ field: 'sample' })).toEqual([
+          [2, 2],
+          [1, 1],
+          [6, 6],
+          [0, 0],
+        ])
+        const bands = placeTubeMap(banded).reads.filter(r => r.haplotypeShare)
+        const across = (edge: string) =>
+          bands.find(band => band.sequence.join('>') === edge)!.haplotypeShare
+        // both pieces of HG1#2 cross the first edge, and only the smaller the next
+        expect(across('1>2')).toEqual({ count: 5 + 2, total: 18 })
+        expect(across('2>4')).toEqual({ count: 2 + 2, total: 18 })
       })
 
       it('is one panel with no haplotype beside the reference', () => {

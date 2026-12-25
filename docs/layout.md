@@ -171,5 +171,11 @@ const { panels, bounds } = placeFacets(topology, {
   `lifted`, and the names that lift nothing as `unmatched`. `facetWalks`
   resolves against the topology's tracks, the haplotypes the host laid out, and
   a host's notice of unmatched names should resolve against the same
+- A panel's `haplotypeCount` is the haplotypes it draws beside the reference,
+  and the total its haplotype bands' shares are of. `haplotypesIn(tracks)`
+  counts them: a track stands for its `count`, and a PanSN haplotype of several
+  tracks counts once, by the largest. In its own sample's panel a haplotype is
+  one, whatever its `count`, as the others that share its walk are other
+  samples'
 - Without `facet`, or with nothing to split, `panels` holds one panel of
   `placeTubeMap`'s layout

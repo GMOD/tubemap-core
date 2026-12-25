@@ -3,7 +3,7 @@
 // drawing. It runs in two phases, each on a fresh LayoutState: layoutTopology
 // merges, orders, orients and sizes the nodes and fixes their x, and
 // placeTubeMap stacks a chosen set of tracks and reads on that topology.
-import { bandHaplotypes, buildBands, laneReference } from './bands.ts'
+import { bandHaplotypes, buildBands } from './bands.ts'
 import { configFrom } from './config.ts'
 import {
   facetReads,
@@ -15,6 +15,7 @@ import {
   selectReads,
   selectTracks,
 } from './facets.ts'
+import { laneReference } from './haplotypes.ts'
 import { calculateTrackWidth, generateLaneAssignment } from './lanes.ts'
 import { mergeNodes } from './merge.ts'
 import { maxOf, minOf } from './minMax.ts'
@@ -123,6 +124,7 @@ export {
 } from './nodeX.ts'
 export { READ_WIDTH } from './readLanes.ts'
 export { isBandId } from './bands.ts'
+export { haplotypesIn } from './haplotypes.ts'
 export {
   facetHoldsRead,
   facetReads,
@@ -473,7 +475,9 @@ export interface FacetPanel {
   // undefined for the one panel of an unfaceted view
   facet?: Facet
   readCount: number
-  // beside the reference, a PanSN haplotype counted once
+  // beside the reference, a PanSN haplotype counted once and a deduplicated walk
+  // `count` times but in its own sample's panel, where it is one. The total of
+  // `layout.banded.tubes` where the tubes band
   haplotypeCount: number
   layout: TubeMapLayout
   offsetY: number
@@ -522,7 +526,7 @@ export function placeFacets(
         {
           layout,
           readCount: reads.length,
-          haplotypeCount: haplotypeCount(topology, topology.tracks),
+          haplotypeCount: haplotypeCount(topology, undefined),
           offsetY: 0,
         },
       ],
@@ -533,7 +537,7 @@ export function placeFacets(
   let everyHaplotypeBandId: number | undefined
   let bottom = 0
   const panels = subsets.map((subset, i) => {
-    const { facet, tracks, reads } = subset
+    const { facet, reads } = subset
     const tubes = holdsEveryHaplotype(facet)
       ? (everyHaplotypeBandId ??= nextBandId)
       : nextBandId
@@ -550,7 +554,7 @@ export function placeFacets(
     return {
       facet,
       readCount: reads.length,
-      haplotypeCount: haplotypeCount(topology, tracks),
+      haplotypeCount: haplotypeCount(topology, facet),
       layout,
       offsetY,
     }
@@ -604,7 +608,7 @@ function place(
       : bandHaplotypes(state, reference, {
           firstId: haplotypeBandIdBase,
           busiestElsewhere: busiest.tubes,
-          duplicates: holdsEveryHaplotype(facet),
+          everyHaplotype: holdsEveryHaplotype(facet),
         })
   if (reference !== undefined && haplotypeBands !== undefined) {
     state.tracks = [reference]
@@ -620,14 +624,12 @@ function place(
   // read or haplotype count.
   const readBands =
     stats.reads === 'band' && state.reads.length > 0
-      ? buildBands(
-          state,
-          state.reads,
-          'read',
-          bandIdBase.reads ??
+      ? buildBands(state, state.reads, 'read', {
+          firstId:
+            bandIdBase.reads ??
             haplotypeBandIdBase + (haplotypeBands?.bands.length ?? 0),
-          busiest.reads,
-        )
+          busiestElsewhere: busiest.reads,
+        })
       : undefined
   if (readBands !== undefined) {
     state.reads = readBands.bands

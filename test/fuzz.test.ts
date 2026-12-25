@@ -447,6 +447,40 @@ describe.each(seeds)('graph %i', seed => {
       },
     )
 
+    it.runIf(BANDED.includes(spec))(
+      'draws haplotypes in pieces as it does whole ones, and counts each once in a band, its total and its panel',
+      () => {
+        const pieces = tracks.map((track, i) =>
+          i === 0 ? track : { ...track, name: `P${i % 3}#${i % 2}#ctg${i}` },
+        )
+        const cut = layoutTopology(nodes, pieces, reads, spec)!
+        const layout = placeTubeMap(cut, spec)
+        const unnamed = <T extends { name?: string | undefined }>(
+          shapes: readonly T[],
+        ) => shapes.map(shape => ({ ...shape, name: undefined }))
+        const drawn = ({ shapes, bounds }: TubeMapLayout) => ({
+          rectangles: unnamed(shapes.rectangles),
+          curves: unnamed(shapes.curves),
+          turns: unnamed(shapes.turns),
+          bounds,
+        })
+        expect(drawn(layout)).toEqual(drawn(laidOut()))
+        for (const { haplotypeCount, layout: panel } of [
+          ...placeFacets(cut, spec).panels,
+          ...placeFacets(cut, { ...spec, facet: { field: 'sample' } }).panels,
+        ]) {
+          const total = panel.banded.tubes?.total
+          expect(total ?? haplotypeCount).toBe(haplotypeCount)
+          expect(
+            panel.reads.filter(
+              ({ haplotypeShare: share }) =>
+                share && (share.count < 1 || share.count > haplotypeCount),
+            ),
+          ).toEqual([])
+        }
+      },
+    )
+
     it.runIf(UNBANDED.includes(spec))(
       'places each panel of a facet as placeTubeMap places it alone, every read in one',
       () => {

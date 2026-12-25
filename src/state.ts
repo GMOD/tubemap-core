@@ -23,7 +23,8 @@ export interface BandMeta {
 }
 
 // What a part drew as bands, how many reads or haplotypes it banded (counting
-// a deduplicated walk `count` times), and whether any band runs reverse-strand
+// a deduplicated walk `count` times and a PanSN haplotype of several walks once,
+// by its largest `count`), and whether any band runs reverse-strand
 export interface Banding {
   unit: BandUnit
   total: number

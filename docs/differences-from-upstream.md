@@ -25,7 +25,10 @@ headless rendering) are in its
 - `ignoreStrand` merges +A→+B with −B→−A into one band (viewer `8ac3c01`)
 - The layout bands haplotypes too, leaving the reference in its lane (`e62f4dc`)
 - Banding counts each deduplicated walk `count` times, so 240 walks standing for
-  464 haplotypes label as 464 (`b02c141`)
+  464 haplotypes label as 464 (`b02c141`). A PanSN haplotype of several walks,
+  as an assembly in contigs has, counts once, by the largest `count` among them,
+  as graph-fold counts it. It used to count once a walk, so a band that every
+  haplotype takes read as 67% where one of two came in two pieces
 - The reference of banded haplotypes draws as one haplotype whatever its
   `count`: as wide as a tube with no count under a log width, the bands drawing
   its count, and one haplotype's width under a linear one. The haplotypes that
@@ -78,6 +81,11 @@ headless rendering) are in its
   start its haplotype bands again from the first id
 - A panel's `readCount` is the reads placed in it, faceted or not; unfaceted, it
   was the count of bands wherever a part drew bands
+- A panel's `haplotypeCount` is what its bands' shares are of. The whole view's
+  left out each walk's `count` and the haplotypes identical to the reference,
+  and a sample panel's shares counted those of other samples that share its
+  walks: 99% to 1% where a sample's two haplotypes part, one on a common walk. A
+  band is still as wide there as in the whole view
 - A panel draws each tube as wide as the unfaceted view does: whether the counts
   are vg's placeholders is judged over every haplotype of the topology, not over
   the panel's

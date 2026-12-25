@@ -1,5 +1,12 @@
 // Which haplotypes and reads a panel or a read filter keeps
 import { groupBy } from './groupBy.ts'
+import {
+  besideReference,
+  haplotypesIn,
+  haplotypesOfSample,
+  laneReference,
+  sumByHaplotype,
+} from './haplotypes.ts'
 import { parsePanSN, walkOrigin } from './panSN.ts'
 import {
   BOUNDS,
@@ -141,22 +148,23 @@ function sampleOf(track: TopologyTrack): string | null {
   return parsePanSN(track.name)?.sample ?? null
 }
 
-// The haplotypes among `tracks` beside the reference, a PanSN haplotype
-// counted once however many walks it makes through the window
+// The haplotypes a panel draws beside the reference, counted as its bands are.
+// One that draws every haplotype has those identical to the reference among
+// them, and a sample's has the sample's own alone
 export function haplotypeCount(
   topology: TubeMapTopology,
-  tracks: readonly TopologyTrack[],
+  facet: Facet | undefined,
 ): number {
-  const skip = references(topology)
-  return new Set(
-    tracks.flatMap(track => {
-      if (skip.has(track)) {
-        return []
-      }
-      const name = parsePanSN(track.name)
-      return [name ? `${name.sample}#${name.haplotype}` : track]
-    }),
-  ).size
+  if (holdsEveryHaplotype(facet)) {
+    return haplotypesIn(
+      besideReference(topology.tracks, laneReference(topology)),
+    )
+  }
+  const kept = references(topology)
+  return sumByHaplotype(
+    selectTracks(topology, facet).filter(track => !kept.has(track)),
+    haplotypesOfSample,
+  )
 }
 
 // A facet and the haplotypes and reads it draws
