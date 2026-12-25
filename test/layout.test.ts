@@ -367,6 +367,20 @@ describe('layoutTubeMap', () => {
     expect(switched(tracks)).toEqual([])
   })
 
+  it('draws no lane change where a tube of an uneven width keeps its height', () => {
+    const { nodes: many, tracks: walks } = readGraph(
+      'hprc-chr14-inversion.json',
+    )
+    const flat = (value: number) =>
+      layoutTubeMap(many, walks, [], {
+        tubes: { encoding: { strokeWidth: { value } } },
+      })!.shapes.curves.filter(
+        ({ yStart, yEnd }) => Math.abs(yEnd - yStart) < 1e-6,
+      )
+    expect(flat(2)).toEqual([])
+    expect(flat(2.3)).toEqual([])
+  })
+
   it('places reads under the haplotypes that carry them', () => {
     const reads: InputTrack[] = [
       {

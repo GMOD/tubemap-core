@@ -7,6 +7,9 @@ import { TURN_RADIUS, TURN_START, turnReach } from './turns.ts'
 import type { LayoutState, MaybeUnplacedNode } from './state.ts'
 import type { ImageBounds, Segment, Track } from './types.ts'
 
+// px by which summed fractions of a px part two rows that are one
+const ROUNDING = 1e-6
+
 // Compare tracks based on ordering at their first convergence
 function compareTrackByInitialOrdering(trackA: Track, trackB: Track): number {
   // Find the first node where the two tracks converge, sort by layer.
@@ -165,7 +168,7 @@ export function generateSVGShapesFromPath(state: LayoutState): void {
     for (let i = 1; i < path.length; i += 1) {
       const prev = path[i - 1]!
       const seg = path[i]!
-      if (seg.y === yStart) {
+      if (Math.abs(seg.y! - yStart) < ROUNDING) {
         continue
       }
       const step = seg.order - prev.order

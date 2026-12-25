@@ -278,6 +278,9 @@ headless rendering) are in its
   (`f770b10`)
 - An input track typed `read` no longer splices the wrong read and crashes lane
   assignment (`0e0eed4`)
+- A tube of a fractional width runs straight where it keeps its height. Its
+  height was compared exactly, so rounding broke it into flat curves, more than
+  half the curves of a map at 2.3 px a tube
 - A track passed among the reads is a read whatever its `type`. One with no
   `type` drew as a haplotype, from 20 px before its first node to 20 px past its
   last whatever its offsets, and `readMismatches` placed none of its edits

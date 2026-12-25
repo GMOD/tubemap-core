@@ -19,7 +19,7 @@ pnpm test:pack
 - `test/layout.golden.test.ts` pins every shape and node position for the
   sequenceTubeMap demo examples and a few bundled graphs, under each option that
   picks a different layout path
-- `test/fuzz.test.ts` lays out 20 seeded random graphs under seven specs and
+- `test/fuzz.test.ts` lays out 20 seeded random graphs under eight specs and
   holds each to the layout's invariants, naming the graph's seed and the spec
   where one fails; `pnpm fuzz` runs 2,000 graphs, from `FUZZ_FIRST_SEED` where
   it is set

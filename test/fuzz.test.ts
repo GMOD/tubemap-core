@@ -33,6 +33,7 @@ const UNBANDED: readonly TubeMapSpec[] = [
   MERGE,
   BASE_PER_CHARACTER,
   { tubes: { encoding: { strokeWidth: { scale: { type: 'linear' } } } } },
+  { tubes: { encoding: { strokeWidth: { value: 2.3 } } } },
 ]
 const BANDED: readonly TubeMapSpec[] = [
   { tubes: { stat: 'band' } },
@@ -229,6 +230,14 @@ describe.each(seeds)('graph %i', seed => {
           storedReverse(layoutTubeMap(nodes, turned, reads, spec)!),
         ).toEqual(storedReverse(laidOut()))
       }
+    })
+
+    it('draws no lane change between two rows at one height', () => {
+      expect(
+        laidOut().shapes.curves.filter(
+          ({ yStart, yEnd }) => Math.abs(yEnd - yStart) < 1e-6,
+        ),
+      ).toEqual([])
     })
 
     it('turns the same haplotypes whatever order they come in', () => {
