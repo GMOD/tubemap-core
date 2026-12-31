@@ -113,7 +113,7 @@ function fillUnassignedOrders(
 // increaseOrderForSuccessors can move every node off an order, and
 // generateSVGShapesFromPath has no x for a lane change at an empty order, so
 // the used orders are renumbered 0, 1, 2, ...
-function compactOrders(orders: readonly number[]): number[] {
+export function compactOrders(orders: readonly number[]): number[] {
   const used = [...new Set(orders.filter(order => order >= 0))].sort(
     (a, b) => a - b,
   )

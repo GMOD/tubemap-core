@@ -15,6 +15,7 @@ import {
   selectReads,
   selectTracks,
 } from './facets.ts'
+import { stepForward, turnsDrawn } from './forwardSteps.ts'
 import { laneReference } from './haplotypes.ts'
 import { calculateTrackWidth, generateLaneAssignment } from './lanes.ts'
 import { mergeNodes } from './merge.ts'
@@ -27,10 +28,12 @@ import {
 } from './nodeOrder.ts'
 import { generateNodeWidth, generateNodeXCoords } from './nodeX.ts'
 import {
+  faceOneWay,
   orientedHaplotypes,
   reverseReversedReads,
   straightenTrack,
   switchNodeOrientation,
+  turnNodes,
 } from './orientation.ts'
 import { BAND_ID_BASE, unreadInput } from './readInputs.ts'
 import { generateReadOnlyNodeAttributes, placeReads } from './readLanes.ts'
@@ -448,6 +451,20 @@ function arrangeTopology(
   // OTOH, can solve problems with complex inversion patterns
   switchNodeOrientation(state)
   generateNodeOrder(state)
+  stepForward(state)
+  // a node that faces another way can close a cycle, which draws more turns than
+  // it saved
+  const turns = turnsDrawn(state)
+  const turned = faceOneWay(state)
+  if (turned !== undefined) {
+    generateNodeOrder(state)
+    stepForward(state)
+    if (turnsDrawn(state) >= turns) {
+      turnNodes(state, turned)
+      generateNodeOrder(state)
+      stepForward(state)
+    }
+  }
   reverseReversedReads(state)
   generateTrackIndexSequences(state, state.reads)
 
@@ -458,6 +475,8 @@ function arrangeTopology(
     generateNodeDegree(state)
     generateNodeOrder(state)
   }
+  // once strands are settled: before, a run stored on both strands reads as turns
+  stepForward(state)
 
   return {
     spec,

@@ -157,6 +157,177 @@ function switchNodeOrientationForPaths(
   })
 }
 
+// Two nodes that paths visit one after the other, and whether on two strands
+interface Joint {
+  a: number
+  b: number
+  crossed: 0 | 1
+  haplotypes: number
+  reads: number
+}
+
+// sweeps over the nodes, each turning those that save changes
+const ROUNDS = 20
+
+const weigh = ({ haplotypes, reads }: Joint) => haplotypes + reads / 1e6
+
+function jointsOf(state: LayoutState): Joint[] {
+  const joints = new Map<number, Joint>()
+  const count = state.nodes.length
+  const add = (
+    visits: readonly number[],
+    part: 'haplotypes' | 'reads',
+    by: number,
+  ) => {
+    for (let i = 1; i < visits.length; i += 1) {
+      const p = visits[i - 1]!
+      const q = visits[i]!
+      const a = Math.min(Math.abs(p), Math.abs(q))
+      const b = Math.max(Math.abs(p), Math.abs(q))
+      const crossed = p < 0 === q < 0 ? 0 : 1
+      if (a !== b) {
+        const key = 2 * (a * count + b) + crossed
+        const joint = joints.get(key) ?? {
+          a,
+          b,
+          crossed,
+          haplotypes: 0,
+          reads: 0,
+        }
+        joint[part] += by
+        joints.set(key, joint)
+      }
+    }
+  }
+  for (const { indexSequence, count } of state.tracks) {
+    add(indexSequence, 'haplotypes', Math.max(count ?? 1, 1))
+  }
+  for (const { indexSequence } of state.reads) {
+    add(indexSequence, 'reads', 1)
+  }
+  return [...joints.values()]
+}
+
+// Turns nodes off the reference around where paths then change strand less, each
+// change being a turn in the drawing. switchNodeOrientation votes by columns that
+// were given while strands were still mixed, so a run of nodes can come out of it
+// facing both ways. The nodes most haplotypes pass between face one way first,
+// then each node turns alone while that saves changes, and nodes no path joins to
+// the reference face the way most haplotypes read them. Returns the nodes it
+// turned, for turnNodes to turn back.
+export function faceOneWay(state: LayoutState): Uint8Array | undefined {
+  const joints = jointsOf(state)
+  const count = state.nodes.length
+  const parts = (turned: Uint8Array, { a, b, crossed }: Joint) =>
+    (turned[a]! ^ turned[b]! ^ crossed) === 1
+  const changes = (turned: Uint8Array) =>
+    joints.reduce(
+      (sum, joint) => (parts(turned, joint) ? sum + weigh(joint) : sum),
+      0,
+    )
+
+  // trees of nodes, each with whether it faces against its parent. The
+  // reference's are one tree, with node 0, which no path visits, as its root.
+  const parent = Int32Array.from({ length: count }, (_, i) => i)
+  const against = new Uint8Array(count)
+  const onReference = new Uint8Array(count)
+  for (const visit of state.tracks[0]!.indexSequence) {
+    parent[Math.abs(visit)] = 0
+    onReference[Math.abs(visit)] = 1
+  }
+  const rootOf = (node: number) => {
+    let root = node
+    let turned = 0
+    while (parent[root] !== root) {
+      turned ^= against[root]!
+      root = parent[root]!
+    }
+    // point every node on the way at the root, so that no chain is walked twice
+    let rest = turned
+    for (let at = node; at !== root;) {
+      const next = parent[at]!
+      const own = against[at]!
+      parent[at] = root
+      against[at] = rest
+      rest ^= own
+      at = next
+    }
+    return { root, turned }
+  }
+  for (const { a, b, crossed } of joints.toSorted(
+    (x, y) => weigh(y) - weigh(x),
+  )) {
+    const from = rootOf(a)
+    const to = rootOf(b)
+    if (from.root !== to.root) {
+      const low = Math.min(from.root, to.root)
+      const high = Math.max(from.root, to.root)
+      parent[high] = low
+      against[high] = from.turned ^ to.turned ^ crossed
+    }
+  }
+  const turned = Uint8Array.from(parent, (_, node) => rootOf(node).turned)
+
+  const joined = state.nodes.map((): Joint[] => [])
+  for (const joint of joints) {
+    joined[joint.a]!.push(joint)
+    joined[joint.b]!.push(joint)
+  }
+  for (let round = 0, saved = true; saved && round < ROUNDS; round += 1) {
+    saved = false
+    joined.forEach((around, node) => {
+      const saves = around.reduce(
+        (sum, joint) =>
+          parts(turned, joint) ? sum + weigh(joint) : sum - weigh(joint),
+        0,
+      )
+      if (onReference[node] === 0 && saves > 1e-9) {
+        turned[node]! ^= 1
+        saved = true
+      }
+    })
+  }
+
+  const forwardVisits = new Float64Array(count)
+  for (const { indexSequence, count: haplotypes } of state.tracks) {
+    for (const visit of indexSequence) {
+      const node = Math.abs(visit)
+      forwardVisits[rootOf(node).root]! +=
+        Math.max(haplotypes ?? 1, 1) *
+        (visit > 0 === (turned[node] === 0) ? 1 : -1)
+    }
+  }
+  turned.forEach((_, node) => {
+    const { root } = rootOf(node)
+    if (root !== 0 && forwardVisits[root]! < 0) {
+      turned[node]! ^= 1
+    }
+  })
+
+  if (changes(turned) >= changes(new Uint8Array(count)) - 1e-9) {
+    return undefined
+  }
+  turnNodes(state, turned)
+  return turned
+}
+
+// Turns the marked nodes around, and every visit to them
+export function turnNodes(state: LayoutState, turned: Uint8Array): void {
+  for (const { sequence, indexSequence } of [...state.tracks, ...state.reads]) {
+    indexSequence.forEach((visit, i) => {
+      if (turned[Math.abs(visit)] === 1) {
+        sequence[i] = flip(sequence[i]!)
+        indexSequence[i] = -visit
+      }
+    })
+  }
+  state.nodes.forEach((node, i) => {
+    if (turned[i] === 1) {
+      turnNode(node)
+    }
+  })
+}
+
 // A graph can store a walk in either orientation, so a haplotype can arrive
 // back to front relative to the reference. Ordered that way, its nodes off the
 // reference take columns counted backwards, and banded that way, one allele
