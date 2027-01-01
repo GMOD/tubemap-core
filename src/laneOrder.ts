@@ -47,6 +47,12 @@ export function joinedLeft(tube: TubeSegment): Segment | undefined {
   return near?.order === tube.segment.order - 1 ? near : undefined
 }
 
+// And the one in the column to the right
+export function joinedRight(tube: TubeSegment): Segment | undefined {
+  const near = beside(tube.track.path, tube.at, 'right')
+  return near?.order === tube.segment.order + 1 ? near : undefined
+}
+
 // How the tubes go on to one side, `lane` numbering them
 function besideTubes(
   tracks: readonly Track[],

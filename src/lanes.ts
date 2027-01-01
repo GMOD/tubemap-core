@@ -1,5 +1,5 @@
 // The haplotypes' lanes: which tube is over which in each column, and each one's y
-import { joinedLeft, orderLanes } from './laneOrder.ts'
+import { joinedLeft, joinedRight, orderLanes } from './laneOrder.ts'
 import { isForwardIndex } from './strand.ts'
 
 import type { Spacing } from './spacing.ts'
@@ -78,7 +78,12 @@ function spaceBetween(
   return (above.node === null ? 0 : tubeGap) + (turns ? 10 : 0)
 }
 
-// A shift a tube wants, and how much it counts: the tube's width
+// How much more a tube counts where it passes nodes in two columns running, so
+// that a skip over a large variant keeps one height
+const PASSING = 2
+
+// A shift a tube wants, and how much it counts: the tube's width, times PASSING
+// where it goes on past nodes
 interface Pull {
   by: number
   weight: number
@@ -137,13 +142,15 @@ function poolOf(
 }
 
 // Gives each tube of a column its y. The blocks are stacked as close as they
-// go, then each moves to where its tubes were in the column before. Blocks that
-// would close up on each other for it move as one, by the shift that suits them
-// all best, so a column opens only where its tubes leave room.
+// go, then each moves to where its tubes are in the columns that `beside` joins
+// them to. Blocks that would close up on each other for it move as one, by the
+// shift that suits them all best, so a column opens only where its tubes leave
+// room.
 function placeColumn(
   state: LayoutState,
   column: readonly LaneBlock[],
   reference: Track | undefined,
+  beside: readonly ((tube: TubeSegment) => Segment | undefined)[],
 ): void {
   let y = 20
   const pools: Pool[] = []
@@ -156,13 +163,17 @@ function placeColumn(
     let referencePull: number | undefined
     for (const tube of block.tubes) {
       const { track, segment } = tube
-      const joined = joinedLeft(tube)
       segment.y = y
-      if (joined !== undefined) {
-        const by = joined.y! - y
-        pulls.push({ by, weight: track.width })
-        if (track === reference) {
-          referencePull = by
+      for (const joinedTo of beside) {
+        const joined = joinedTo(tube)
+        if (joined !== undefined) {
+          const by = joined.y! - y
+          const passing =
+            beside.length > 1 && segment.node === null && joined.node === null
+          pulls.push({ by, weight: track.width * (passing ? PASSING : 1) })
+          if (track === reference) {
+            referencePull ??= by
+          }
         }
       }
       y += track.width
@@ -227,7 +238,14 @@ export function generateLaneAssignment(state: LayoutState): void {
   }
   orderLanes(state)
   for (const column of state.columns) {
-    placeColumn(state, column, state.tracks[0])
+    placeColumn(state, column, state.tracks[0], [joinedLeft])
+  }
+  // A column followed the one before it alone, so each moves to suit both, once
+  // on the way back and once more on the way out
+  for (const columns of [state.columns.toReversed(), state.columns]) {
+    for (const column of columns) {
+      placeColumn(state, column, state.tracks[0], [joinedLeft, joinedRight])
+    }
   }
 }
 
