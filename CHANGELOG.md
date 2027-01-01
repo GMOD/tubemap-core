@@ -1,3 +1,23 @@
+## [10.1.0](https://github.com/GMOD/tubemap-core/compare/v10.0.0...v10.1.0) (2027-01-01)
+
+### Bug Fixes
+
+- A haplotype turns around only where the graph makes it. Columns were given one haplotype at a time and never looked at again, so one could double back to a node that fits further on: LPA's short tandem repeat, which has no cycle, drew a loop or not by the order its haplotypes came in. Each step between two nodes on one strand now reads left to right unless that closes a cycle, and nodes off the reference face the way that turns haplotypes least. Over 500 random graphs with inversions tubes turn 57% less and maps are 27% shorter. Of 26 HPRC loci folded with graph-fold, five draw with fewer turns, from 553 to 71 at the defensins, and none with more; SMN turns 19% less and draws 14% taller. The bundled haplotype maps but LPA's are as they were ([765ce3d](https://github.com/GMOD/tubemap-core/commit/765ce3d74522897db61f28311d6e3b841714b517))
+
+### Documentation
+
+- Docs/crowded-maps.md shows graph-fold with the layout: a chr14 inversion among 464 haplotypes before folding, folded and banded, and what to do where folding leaves too many walks ([ce7c13d](https://github.com/GMOD/tubemap-core/commit/ce7c13dad046d5cb5e0d88723f2db5fc67fccd65))
+
+### Features
+
+- A haplotype passes the small variants inside a large one it skips at one height, where it stepped up and down with each. Columns took their heights from the column to their left alone, and now settle between both neighbors. Tubes keep their order and their crossings. Over 14 readable HPRC loci folded with graph-fold, tubes step a third less while they pass, and maps are 0.3% wider; example 3 draws 18% taller ([04c3a29](https://github.com/GMOD/tubemap-core/commit/04c3a29d3e279740a0b5921fd4b1a789faecc45f))
+
+### Other Changes
+
+- Preversion starts with own-deps, and @jbrowse/autogen moves from 2.0.0 to 2.0.2 ([ca24194](https://github.com/GMOD/tubemap-core/commit/ca2419467338f36ff8eafe3fca0d6322ba043d73))
+- Third-party dev dependencies move to latest ([20591bd](https://github.com/GMOD/tubemap-core/commit/20591bde75d1fde30d3e95ebb1a0b1f9c744c64c))
+- @jbrowse/autogen moves from 2.0.2 to 2.0.3 ([39fcf0b](https://github.com/GMOD/tubemap-core/commit/39fcf0bb2a12f85331e87e53fc1d772a0a1fca3b))
+
 ## [10.0.0](https://github.com/GMOD/tubemap-core/compare/v9.1.1...v10.0.0) (2026-12-25)
 
 ### Features
